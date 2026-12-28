@@ -1,0 +1,11 @@
+{
+  "title": "Rocket Dreams",
+  "style": "stick",
+  "format": "landscape",
+  "beats": [
+    {"line": "He always wanted to touch the stars.", "setting": "space", "action": "point", "sfx": "whoosh", "emphasis": ["stars"]},
+    {"line": "So he built a rocket out of junk.", "setting": "nature", "action": "think", "props": ["rocket", "box"], "sfx": "pop"},
+    {"line": "Three. Two. One.", "setting": "nature", "action": "shock", "props": ["rocket"], "camera": "low", "sfx": "riser"},
+    {"line": "It worked.", "setting": "space", "action": "celebrate", "camera": "orbit", "sfx": "ding", "emphasis": ["worked"]}
+  ]
+}

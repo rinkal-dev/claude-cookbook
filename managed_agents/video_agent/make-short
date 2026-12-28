@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Usage: ./make-short "a shy kid who becomes a chess champion" [--seconds 20] [--style stick]
+# Claude writes the story; it's rendered on this machine. First run installs everything.
+set -euo pipefail
+DIR="$(cd "$(dirname "$0")" && pwd)"
+if [ ! -x "$DIR/.venv/bin/python" ]; then
+  PY=""
+  for cand in python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
+    if command -v "$cand" >/dev/null && "$cand" -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+      PY="$cand"; break
+    fi
+  done
+  [ -n "$PY" ] || { echo "Python 3.10+ is required (e.g. brew install python)." >&2; exit 1; }
+  echo "First run: installing Python dependencies with $PY..."
+  "$PY" -m venv "$DIR/.venv" && "$DIR/.venv/bin/pip" install -q -r "$DIR/requirements.txt"
+fi
+export PATH="$DIR/.venv/bin:$PATH"   # so setup.sh and the renderer use this environment's python3
+SKILL="$DIR/skills/story-shorts"
+if [ ! -d "$SKILL/remotion/node_modules" ] || [ ! -s "$HOME/.cache/story-shorts/voices/en_US-amy-medium.onnx" ]; then
+  echo "First run: installing the renderer and the narration voice (needs Node 18+ and ffmpeg)..."
+  bash "$SKILL/scripts/setup.sh"
+fi
+exec "$DIR/.venv/bin/python" "$DIR/story_short.py" "$@"

@@ -1,0 +1,4 @@
+anthropic>=2.25.0
+python-dotenv>=1.0
+# Only needed to test the skill's renderer locally (the sandbox installs it itself):
+pillow>=10.1

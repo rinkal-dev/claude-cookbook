@@ -1,0 +1,14 @@
+{
+  "title": "The Comeback",
+  "style": "3d",
+  "palette": {"accent": "#ffd23f", "kit": "#e63946"},
+  "beats": [
+    {"line": "This guy was the slowest runner in his whole city.", "setting": "city", "action": "walk", "sfx": "whoosh", "emphasis": ["slowest"]},
+    {"line": "Every race, he finished dead last.", "setting": "city", "action": "sad", "camera": "close", "sfx": "hit", "emphasis": ["last"]},
+    {"line": "Then one night, he made a decision.", "setting": "room", "action": "think", "props": ["phone"], "sfx": "riser"},
+    {"line": "He trained in the rain, in the dark, every single day.", "setting": "nature", "action": "run", "camera": "side", "emphasis": ["every"]},
+    {"line": "Race day. Halfway through, he fell.", "setting": "stage", "action": "fall", "camera": "low", "sfx": "boom", "emphasis": ["fell"]},
+    {"line": "Everyone gasped.", "setting": "stage", "action": "shock", "camera": "close", "sfx": "hit"},
+    {"line": "But he got up, and he won the whole thing.", "setting": "stage", "action": "celebrate", "props": ["trophy"], "camera": "orbit", "sfx": "ding", "emphasis": ["won"]}
+  ]
+}

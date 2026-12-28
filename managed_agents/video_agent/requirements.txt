@@ -1,0 +1,5 @@
+anthropic>=2.25.0
+python-dotenv>=1.0
+# Local rendering (./make-short) and testing the skills on this machine:
+pillow>=10.1
+piper-tts>=1.2

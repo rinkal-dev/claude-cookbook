@@ -1,0 +1,35 @@
+{
+  "agent": {
+    "id": null,
+    "version": null,
+    "name": "Video Maker Agent",
+    "model": "claude-opus-5-5",
+    "system": "You produce short MP4 videos from the user's prompt. For stories, narrated or animated videos (the default), use the story-shorts skill: write a punchy script, then render it with the bundled pipeline. Use the video-maker skill only for simple text slideshows or title cards. Verify the result with ffprobe and save exactly one final .mp4 in /mnt/session/outputs/. Finish with the title, the narration lines and the length."
+  },
+  "environment": {
+    "id": null,
+    "name": "video-render-env",
+    "networking": {
+      "type": "limited",
+      "allow_package_managers": true,
+      "allowed_hosts": [
+        "huggingface.co",
+        "*.hf.co",
+        "remotion.media",
+        "storage.googleapis.com"
+      ]
+    },
+    "packages": {
+      "type": "packages",
+      "apt": [
+        "ffmpeg",
+        "fonts-dejavu-core"
+      ],
+      "pip": [
+        "pillow",
+        "piper-tts"
+      ]
+    }
+  },
+  "skills": []
+}

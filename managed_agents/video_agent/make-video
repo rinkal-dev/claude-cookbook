@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Usage: ./make-video "A 20-second teaser for a coffee app"
+set -euo pipefail
+DIR="$(cd "$(dirname "$0")" && pwd)"
+if [ ! -x "$DIR/.venv/bin/python" ]; then
+  PY=""
+  for cand in python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
+    if command -v "$cand" >/dev/null && "$cand" -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+      PY="$cand"; break
+    fi
+  done
+  [ -n "$PY" ] || { echo "Python 3.10+ is required (e.g. brew install python)." >&2; exit 1; }
+  echo "First run: installing dependencies with $PY..."
+  "$PY" -m venv "$DIR/.venv" && "$DIR/.venv/bin/pip" install -q -r "$DIR/requirements.txt"
+fi
+exec "$DIR/.venv/bin/python" "$DIR/run_video_agent.py" "$@"

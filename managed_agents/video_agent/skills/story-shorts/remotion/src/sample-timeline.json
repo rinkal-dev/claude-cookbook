@@ -1,0 +1,23 @@
+{
+  "title": "Preview",
+  "style": "3d",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "durationInFrames": 90,
+  "palette": { "bg": "#20232a", "accent": "#ffd23f", "kit": "#e63946" },
+  "beats": [
+    {
+      "from": 0, "duration": 90, "line": "This is a preview.", "setting": "city",
+      "action": "run", "props": [], "audio": "",
+      "chunks": [[{ "text": "This", "from": 0, "to": 20, "emphasis": false },
+                  { "text": "is", "from": 20, "to": 35, "emphasis": false },
+                  { "text": "a", "from": 35, "to": 45, "emphasis": false }],
+                 [{ "text": "preview.", "from": 45, "to": 90, "emphasis": true }]]
+    }
+  ],
+  "cuts": [
+    { "from": 0, "duration": 45, "beat": 0, "camera": "wide", "sfx": null },
+    { "from": 45, "duration": 45, "beat": 0, "camera": "close", "sfx": null }
+  ]
+}

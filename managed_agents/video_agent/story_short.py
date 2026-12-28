@@ -1,0 +1,214 @@
+"""Prompt in, story short out — rendered on this machine. Claude writes the story; the local
+story-shorts pipeline narrates, animates, captions and renders it.
+
+    ./make-short "a shy kid who becomes a chess champion"
+    ./make-short "a cat that runs a bakery" --seconds 20 --style stick --format landscape
+    ./make-short --script output/a-shy-kid.json      # re-render a script you edited (no API call)
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import anthropic
+from config import ROOT
+from dotenv import load_dotenv
+
+SKILL = ROOT / "skills" / "story-shorts"
+MODEL = "claude-opus-5-5"
+WORDS_PER_SECOND = 3.2  # measured on the Piper "amy" voice at the pipeline's speaking rate
+NO_CREDENTIALS = (
+    "Add ANTHROPIC_API_KEY=sk-ant-... to video_agent/.env (create a key at platform.claude.com), "
+    "or run `ant auth login`."
+)
+
+_spec = importlib.util.spec_from_file_location("make_short", SKILL / "scripts" / "make_short.py")
+assert _spec and _spec.loader
+make_short = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(make_short)
+
+
+def story_schema() -> dict[str, Any]:
+    """JSON schema for the script, built from the renderer's own lists so they can't drift."""
+    enum = lambda values: {"type": "string", "enum": list(values)}  # noqa: E731
+    beat = {
+        "type": "object",
+        "properties": {
+            "line": {"type": "string", "description": "One spoken sentence, 4-16 words."},
+            "setting": enum(make_short.SETTINGS),
+            "action": enum(make_short.ACTIONS),
+            "camera": enum(("auto", *make_short.CAMERAS)),
+            "props": {"type": "array", "items": enum(make_short.PROPS)},
+            "sfx": enum(make_short.SFX),
+            "emphasis": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["line", "setting", "action", "camera", "props", "sfx", "emphasis"],
+        "additionalProperties": False,
+    }
+    hex_color = {"type": "string", "description": "#rrggbb"}
+    return {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string", "description": "2-5 words, punchy."},
+            "palette": {
+                "type": "object",
+                "properties": {"accent": hex_color, "kit": hex_color},
+                "required": ["accent", "kit"],
+                "additionalProperties": False,
+            },
+            "beats": {"type": "array", "items": beat},
+        },
+        "required": ["title", "palette", "beats"],
+        "additionalProperties": False,
+    }
+
+
+def writing_guide() -> str:
+    """The storytelling rules and field reference from SKILL.md (sections 2 and 3)."""
+    text = (SKILL / "SKILL.md").read_text()
+    start, end = text.find("## 2."), text.find("## 4.")
+    return text[start:end] if 0 <= start < end else text
+
+
+SYSTEM = """You write scripts for short, narrator-driven animated story videos.
+Follow the writing guide below exactly. Output only the JSON script.
+Use "auto" as the camera unless a specific angle makes the beat land harder.
+Stories and characters must be original: no real, identifiable people and no existing
+creators' characters, branding or catchphrases.
+
+<writing_guide>
+{guide}
+</writing_guide>"""
+
+
+def clean(script: dict[str, Any]) -> dict[str, Any]:
+    for beat in script["beats"]:
+        if beat.get("camera") == "auto":
+            del beat["camera"]
+        beat["props"] = beat.get("props", [])[:4]
+    return script
+
+
+def write_story(
+    client: anthropic.Anthropic, prompt: str, seconds: int, style: str, fmt: str
+) -> dict[str, Any]:
+    words = round(seconds * WORDS_PER_SECOND)
+    messages: list[dict[str, Any]] = [
+        {
+            "role": "user",
+            "content": (
+                f"Story idea: {prompt}\n\nTarget length: about {seconds} seconds of narration "
+                f"(~{words} words in total across all beats)."
+            ),
+        }
+    ]
+    for attempt in range(2):  # one retry, with the validator's complaints
+        response = client.beta.messages.create(
+            model=MODEL,
+            max_tokens=16000,
+            system=SYSTEM.format(guide=writing_guide()),
+            messages=messages,
+            output_config={
+                "effort": "medium",
+                "format": {"type": "json_schema", "schema": story_schema()},
+            },
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+        )
+        if response.stop_reason == "refusal":
+            sys.exit("Claude declined to write this story. Try a different idea.")
+        if response.stop_reason == "max_tokens":
+            sys.exit("The story was cut off (max_tokens). Try a shorter --seconds.")
+        text = next(b.text for b in response.content if b.type == "text")
+        script = clean(json.loads(text)) | {"style": style, "format": fmt}
+        errors = make_short.validate(script)
+        if not errors:
+            return script
+        print(f"Script needed fixes (attempt {attempt + 1}): {'; '.join(errors)}", flush=True)
+        messages += [
+            {"role": "assistant", "content": response.content},
+            {
+                "role": "user",
+                "content": "Fix these problems and return the full script:\n- "
+                + "\n- ".join(errors),
+            },
+        ]
+    sys.exit("Couldn't get a valid script after a retry:\n- " + "\n- ".join(errors))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("prompt", nargs="?", help="The story idea (asked for if omitted)")
+    ap.add_argument("--seconds", type=int, default=30, help="Target length, 8-75 (default 30)")
+    ap.add_argument("--style", choices=make_short.STYLES, default="3d")
+    ap.add_argument("--format", choices=list(make_short.FORMATS), default="vertical")
+    ap.add_argument("--script", type=Path, help="Render this script JSON instead of writing one")
+    ap.add_argument("--out-dir", type=Path, default=ROOT / "output")
+    args = ap.parse_args()
+    if not 8 <= args.seconds <= 75:
+        sys.exit("--seconds must be between 8 and 75")
+
+    if args.script:
+        script = json.loads(args.script.read_text())
+    else:
+        prompt = (args.prompt or input("What story should I make? ")).strip()
+        if not prompt:
+            sys.exit("No story idea given.")
+        load_dotenv(ROOT / ".env")
+        has_profile = (Path.home() / ".config" / "anthropic").is_dir()
+        if not (
+            os.environ.get("ANTHROPIC_API_KEY")
+            or os.environ.get("ANTHROPIC_AUTH_TOKEN")
+            or has_profile
+        ):
+            sys.exit(NO_CREDENTIALS)
+        print("Writing the story with Claude...", flush=True)
+        try:
+            script = write_story(
+                anthropic.Anthropic(), prompt, args.seconds, args.style, args.format
+            )
+        except anthropic.AuthenticationError:
+            sys.exit("Your Anthropic credentials were rejected. " + NO_CREDENTIALS)
+
+    slug = make_short.slugify(script["title"])
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    script_path = args.out_dir / f"{slug}.json"
+    if not args.script:
+        script_path.write_text(json.dumps(script, indent=2) + "\n")
+    print(f"\n{script['title']}")
+    for i, beat in enumerate(script["beats"], 1):
+        print(f"  {i}. {beat['line']}")
+    print(f"Script saved to {script_path} (edit it and re-render with --script)\n", flush=True)
+
+    video = args.out_dir / f"{slug}.mp4"
+    cmd = [
+        sys.executable,
+        str(SKILL / "scripts" / "make_short.py"),
+        str(args.script or script_path),
+        "--out",
+        str(video),
+    ]
+    with subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+        cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    ) as proc:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            # Keep our own progress lines and errors; drop Remotion's per-frame counters.
+            if not line.startswith(("Rendered ", "Encoded ")) or line.startswith("Rendered /"):
+                print(line, end="", flush=True)
+    if proc.returncode:
+        sys.exit(f"Rendering failed (exit {proc.returncode}).")
+    print(f"\nDone: {video}")
+
+
+if __name__ == "__main__":
+    main()
