@@ -48,8 +48,28 @@ const Shot: React.FC<{ tl: Timeline; cut: Cut }> = ({ tl, cut }) => {
           bg={tl.palette.bg}
           accent={tl.palette.accent}
         />
-        <Figure action={beat.action} t={t} style={tl.style} kit={tl.palette.kit} />
-        <Props items={beat.props} t={t} stick={stick} accent={tl.palette.accent} />
+        {beat.actors.map((a) => {
+          const look = tl.cast[a.name];
+          const width = look.body === "thin" ? 0.85 : look.body === "fat" ? 1.25 : 1;
+          const size = look.height / 1.6;
+          return (
+            <group
+              key={a.name}
+              position={[a.pos[0], a.pos[1], a.pos[2]]}
+              rotation={[0, a.yaw, 0]}
+              scale={[size * width, size, size * width]}
+            >
+              <Figure action={a.action} t={t} style={tl.style} kit={look.shirt} hair={look.hair} />
+            </group>
+          );
+        })}
+        <Props
+          items={beat.props}
+          t={t}
+          stick={stick}
+          accent={tl.palette.accent}
+          skip={beat.actors.length - 1}
+        />
       </ThreeCanvas>
       <AbsoluteFill style={{ backgroundColor: "#fff", opacity: flash * 0.35 }} />
     </AbsoluteFill>

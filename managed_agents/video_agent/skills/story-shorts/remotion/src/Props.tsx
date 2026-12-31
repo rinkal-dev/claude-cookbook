@@ -121,15 +121,17 @@ const One: React.FC<{ kind: Prop; t: number; stick: boolean; accent: string }> =
   }
 };
 
-export const Props: React.FC<{ items: Prop[]; t: number; stick: boolean; accent: string }> = ({
-  items,
-  t,
-  stick,
-  accent,
-}) => (
+// `skip`: spots already taken by characters standing beside the main one.
+export const Props: React.FC<{
+  items: Prop[];
+  t: number;
+  stick: boolean;
+  accent: string;
+  skip?: number;
+}> = ({ items, t, stick, accent, skip = 0 }) => (
   <>
-    {items.slice(0, SLOTS.length).map((kind, i) => (
-      <group key={`${kind}-${i}`} position={SLOTS[i]}>
+    {items.slice(0, SLOTS.length - skip).map((kind, i) => (
+      <group key={`${kind}-${i}`} position={SLOTS[i + skip]}>
         <One kind={kind} t={t} stick={stick} accent={accent} />
       </group>
     ))}

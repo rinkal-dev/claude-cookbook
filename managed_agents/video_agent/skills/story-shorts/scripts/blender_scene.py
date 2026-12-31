@@ -1,6 +1,6 @@
 """Render a story plan (from blender_plan.py) as a silent 3D video with Blender. Run inside Blender:
 
-    blender -b --factory-startup --python blender_scene.py -- plan.json character.glb frames_dir [samples]
+    blender -b --factory-startup --python blender_scene.py -- plan.json frames_dir [samples]
 
 Builds every setting the story uses, the props of each beat and the animated character, keys
 the camera for every frame, then renders JPEG frames (Eevee) into frames_dir. make_short.py
@@ -13,7 +13,6 @@ import random
 import sys
 
 import bpy
-from mathutils import Vector
 
 SKY = {
     "city": "#9fd3ff",
@@ -23,7 +22,6 @@ SKY = {
     "stage": "#0b0b12",
     "void": None,  # palette bg
 }
-CHARACTER_HEIGHT = 1.8
 
 
 def rgb(hex_color, alpha=1.0):
@@ -275,66 +273,220 @@ def fcurves(ob):
     return out
 
 
-def import_character(path, kit):
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=path)
-    new = [o for o in bpy.data.objects if o not in before]
-    arm = next(o for o in new if o.type == "ARMATURE")
-    root = arm
-    while root.parent is not None:
-        root = root.parent
-    meshes = [o for o in new if o.type == "MESH"]
-    bpy.context.view_layer.update()
-    zs = [(o.matrix_world @ Vector(c)).z for o in meshes for c in o.bound_box]
-    scale = CHARACTER_HEIGHT / max(1e-6, max(zs) - min(zs))
-    root.scale = [s * scale for s in root.scale]
-    for m in {s.material for o in meshes for s in o.material_slots if s.material}:
-        if m.name.lower().startswith("main") and m.use_nodes:
-            bsdf = m.node_tree.nodes.get("Principled BSDF")
-            if bsdf:
-                bsdf.inputs["Base Color"].default_value = rgb(kit)
-    return arm
+# ---------------------------------------------------------------- character
+# A 3D cartoon person in the Ricks Clips style: a big white egg head with an ink outline, a
+# drawn-style face (oval eyes, thick brows, a mouth per expression), a hair cap, a shirt in the
+# palette's kit colour, and thin ink limbs with round hands and shoes. Faces -Y (the camera).
+# Pivots take the three.js angles from blender_plan.pose_at: three (x, y, z) is Blender
+# (x, -z, y), so a three.js euler [rx, ry, rz] is Blender (rx, -rz, ry) in ZYX order.
+
+INK, SKIN, PANTS, MOUTH_RED = "#141414", "#fbf8f2", "#2b2d42", "#5a1414"
+HIP_Z, THIGH, SHIN = 0.62, 0.32, 0.30
+UPPER_ARM, FOREARM = 0.27, 0.25
+HEAD_R = 0.27
+BODY_WIDTH = {"thin": 0.8, "standard": 1.0, "fat": 1.3}
+BASE_HEIGHT = 1.6  # the model's height at scale 1; a cast `height` scales the whole character
+OFFSTAGE = (0, 0, -500)  # where characters who are not in the shot wait
 
 
-def find_action(name):
-    for a in bpy.data.actions:
-        if a.name == name or a.name.endswith(name) or a.name.split("|")[-1] == name:
-            return a
-    raise SystemExit(
-        f"character has no animation named {name!r}: {[a.name for a in bpy.data.actions]}"
+def ink_mat():
+    m = mat(INK, rough=0.9)
+    m.use_backface_culling = True
+    return m
+
+
+def outline(ob, width=0.012):
+    """Inverted-hull ink line around an object (a flipped shell that only shows at the edges)."""
+    ob.data.materials.append(ink_mat())
+    mod = ob.modifiers.new("ink", "SOLIDIFY")
+    mod.thickness, mod.offset, mod.use_flip_normals = width, 1.0, True
+    mod.material_offset = len(ob.data.materials) - 1
+    return ob
+
+
+def pivot(name, parent, loc=(0, 0, 0)):
+    ob = empty(name)
+    ob.parent, ob.location, ob.rotation_mode = parent, loc, "ZYX"
+    return ob
+
+
+def limb(parent, length, radius, color=INK):
+    return add("cyl", (0, 0, -length / 2), (radius * 2, radius * 2, length), color, parent)
+
+
+def on_head(yaw, pitch, out=0.0):
+    """Point on the head surface (head pivot space) and the rotation that faces outward there."""
+    r = HEAD_R + out
+    loc = (
+        r * math.sin(yaw) * math.cos(pitch),
+        -r * math.cos(yaw) * math.cos(pitch),
+        HEAD_R + r * math.sin(pitch) * 1.05,
     )
+    return loc, (-pitch, 0.0, yaw)
 
 
-def animate_character(arm, beats):
-    """One NLA track per beat; later tracks sit on top, so each beat's clip replaces the last."""
-    ad = arm.animation_data or arm.animation_data_create()
-    ad.action = None
-    for track in list(ad.nla_tracks):
-        ad.nla_tracks.remove(track)
-    for i, b in enumerate(beats):
-        action = find_action(b["clip"])
-        a0, a1 = action.frame_range
-        length = max(1.0, a1 - a0)
-        start, end = b["from"], b["from"] + b["duration"]
-        track = ad.nla_tracks.new()
-        strip = track.strips.new(f"{i}_{b['clip']}", int(start), action)
-        if hasattr(strip, "action_slot") and getattr(action, "slots", None):
-            strip.action_slot = action.slots[0]
-        if b["loop"]:
-            strip.repeat = b["duration"] / length
-            strip.extrapolation = "NOTHING"
-        else:
-            play = int(min(length, b["duration"]))
-            strip.action_frame_end = a0 + play
-            strip.extrapolation = "NOTHING"
-            if start + play < end:  # hold the final pose until this beat ends, not beyond
-                hold = track.strips.new(f"{i}_hold", int(start + play), action)
-                if hasattr(hold, "action_slot") and getattr(action, "slots", None):
-                    hold.action_slot = action.slots[0]
-                hold.action_frame_start, hold.action_frame_end = a0 + play - 1, a0 + play
-                hold.scale = end - start - play
-                hold.extrapolation = "NOTHING"
-        strip.frame_end = min(strip.frame_end, end)
+def mouth_curve(name, pts, parent, width=0.011):
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions, cu.bevel_depth, cu.bevel_resolution = "3D", width, 3
+    sp = cu.splines.new("BEZIER")
+    sp.bezier_points.add(len(pts) - 1)
+    for bp, (x, z) in zip(sp.bezier_points, pts):  # noqa: B905
+        bp.co = (x, 0, z)
+        bp.handle_left_type = bp.handle_right_type = "AUTO"
+    ob = bpy.data.objects.new(name, cu)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.data.materials.append(mat(INK, rough=0.9))
+    ob.parent = parent
+    return ob
+
+
+def build_face(head):
+    face = {}
+    for side, key in ((1, "eyeL"), (-1, "eyeR")):
+        loc, rot = on_head(0.33 * side, 0.1, -0.004)
+        eye = add("sphere", loc, (0.075, 0.03, 0.1), INK, head, rough=0.3)
+        eye.rotation_euler = rot
+        # children sit in the eye's scaled space (a unit sphere of radius 0.5)
+        add("sphere", (0.18 * side, -0.45, 0.2), (0.3, 0.3, 0.25), "#ffffff", eye, emit=2.0)
+        face[key] = eye
+        brow = add("cube", (0, 0, 0), (0.11, 0.025, 0.028), INK, head, 0.008)
+        brow.rotation_mode = "YXZ"
+        face["brow" + key[-1]] = (brow, side)
+    loc, rot = on_head(0.0, -0.3, 0.012)
+    mouth = empty("mouth")
+    mouth.parent, mouth.location, mouth.rotation_euler = head, loc, rot
+    face["mouths"] = {
+        "smile": mouth_curve("m_smile", [(-0.075, 0.025), (0, -0.025), (0.075, 0.025)], mouth),
+        "frown": mouth_curve("m_frown", [(-0.065, -0.025), (0, 0.02), (0.065, -0.025)], mouth),
+        "flat": mouth_curve("m_flat", [(-0.055, 0.0), (0, -0.006), (0.055, 0.004)], mouth),
+        "grin": add("sphere", (0, 0, -0.01), (0.17, 0.03, 0.1), MOUTH_RED, mouth, rough=0.6),
+        "o": add("sphere", (0, 0, -0.01), (0.075, 0.03, 0.11), MOUTH_RED, mouth, rough=0.6),
+        "talk": add("sphere", (0, 0, -0.005), (0.11, 0.03, 0.065), MOUTH_RED, mouth, rough=0.6),
+    }
+    add("cube", (0, -0.25, 0.25), (0.8, 0.6, 0.28), "#ffffff", face["mouths"]["grin"])  # teeth
+    for key in ("grin", "o", "talk"):
+        outline(face["mouths"][key], 0.008)
+    return face
+
+
+def build_character(look):
+    """One cast member from its look (shirt, hair or None, body, height).
+    Returns {name: pivot} for keying, plus the face parts."""
+    kit, w = look["shirt"], BODY_WIDTH[look.get("body") or "standard"]
+    root = pivot("char", None)
+    root.rotation_mode = "XYZ"  # fall (pitch) in the character's own frame, then the turn (yaw)
+    root.scale = [look.get("height", BASE_HEIGHT) / BASE_HEIGHT] * 3
+    hips = pivot("hips", root, (0, 0, HIP_Z))
+    rig = {"root": root, "hips": hips}
+    outline(add("sphere", (0, 0, 0.03), (0.34 * w, 0.25 * w, 0.22), PANTS, hips, rough=0.8))
+    for side, key in ((1, "legL"), (-1, "legR")):
+        leg = pivot(key, hips, (0.085 * w * side, 0, 0))
+        limb(leg, THIGH, 0.022)
+        knee = pivot(key + "_knee", leg, (0, 0, -THIGH))
+        limb(knee, SHIN, 0.02)
+        outline(
+            add("sphere", (0, -0.05, -SHIN - 0.01), (0.12, 0.2, 0.08), "#1d1d1f", knee, rough=0.5)
+        )
+        rig[key], rig[key + "_knee"] = leg, knee
+    torso = pivot("torso", hips)
+    rig["torso"] = torso
+    outline(add("sphere", (0, 0, 0.24), (0.36 * w, 0.27 * w, 0.5), kit, torso, rough=0.7))
+    for side, key in ((1, "armL"), (-1, "armR")):
+        arm = pivot(key, torso, (0.13 * w * side, 0, 0.38))
+        limb(arm, UPPER_ARM, 0.018)
+        elbow = pivot(key + "_elbow", arm, (0, 0, -UPPER_ARM))
+        limb(elbow, FOREARM, 0.017)
+        outline(
+            add(
+                "sphere",
+                (0, 0, -FOREARM - 0.02),
+                (0.085, 0.085, 0.085),
+                SKIN,
+                elbow,
+                rough=0.6,
+                emit=0.25,
+            )
+        )
+        rig[key], rig[key + "_elbow"] = arm, elbow
+    head = pivot("head", torso, (0, 0, 0.47))
+    rig["head"] = head
+    outline(
+        add(
+            "sphere",
+            (0, 0, HEAD_R),
+            (HEAD_R * 2, HEAD_R * 2, HEAD_R * 2.1),
+            SKIN,
+            head,
+            rough=0.6,
+            emit=0.25,
+        ),
+        0.014,
+    )
+    if look.get("hair"):  # null = bald
+        hair = add(
+            "sphere", (0, 0.05, HEAD_R + 0.075), (0.56, 0.56, 0.5), look["hair"], head, rough=0.85
+        )
+        outline(hair, 0.014)
+    rig["face"] = build_face(head)
+    return rig
+
+
+def _key_rot(ob, euler, f):
+    ob.rotation_euler = euler
+    ob.keyframe_insert("rotation_euler", frame=f)
+
+
+def animate_character(rig, frames, name):
+    """Key where this character stands, its body pose and its face on every frame of the plan.
+    Frames where it is not in the shot park it out of view."""
+    face = rig["face"]
+    shown = {}
+    last = {}
+    for f, fr in enumerate(frames):
+        actor = fr["actors"].get(name)
+        rig["root"].location = actor["loc"] if actor else OFFSTAGE
+        rig["root"].keyframe_insert("location", frame=f)
+        if not actor:
+            continue
+        p, fc = actor["pose"], actor["face"]
+        _key_rot(rig["root"], (p["rootPitch"], 0, actor["yaw"]), f)
+        rig["hips"].location.z = HIP_Z + p["rootY"]
+        rig["hips"].keyframe_insert("location", index=2, frame=f)
+        _key_rot(rig["torso"], (p["lean"], 0, 0), f)
+        _key_rot(rig["head"], (p["headPitch"], 0, p["headYaw"]), f)
+        for key in ("armL", "armR"):
+            a = p[key]
+            _key_rot(rig[key], (a[0], -a[1], 0), f)
+            _key_rot(rig[key + "_elbow"], (a[2], 0, 0), f)
+        for key in ("legL", "legR"):
+            leg = p[key]
+            _key_rot(rig[key], (leg[0], 0, 0), f)
+            _key_rot(rig[key + "_knee"], (leg[1], 0, 0), f)
+        for key in ("eyeL", "eyeR"):
+            eye = face[key]
+            eye.scale = (0.075 * min(fc["eye"], 1.2), 0.03, 0.1 * fc["eye"])
+            eye.keyframe_insert("scale", frame=f)
+        brows = (fc["brow_up"], fc["brow_tilt"])
+        if last.get("brows") != brows:
+            for key in ("browL", "browR"):
+                brow, side = face[key]
+                loc, rot = on_head(0.33 * side, 0.4 + brows[0] / HEAD_R, 0.004)
+                brow.location, brow.rotation_euler = loc, (rot[0], brows[1] * side, rot[2])
+                brow.keyframe_insert("location", frame=f)
+                brow.keyframe_insert("rotation_euler", frame=f)
+            last["brows"] = brows
+        for shape, ob in face["mouths"].items():
+            vis = shape == fc["mouth"]
+            if shown.get(shape) != vis:
+                for part in (ob, *ob.children_recursive):  # the grin's teeth go with it
+                    part.hide_render = not vis
+                    part.keyframe_insert("hide_render", frame=f)
+                shown[shape] = vis
+    mouth_parts = [p for ob in face["mouths"].values() for p in (ob, *ob.children_recursive)]
+    for ob in [face["browL"][0], face["browR"][0], *mouth_parts]:
+        for fcu in fcurves(ob):
+            for kp in fcu.keyframe_points:
+                kp.interpolation = "CONSTANT"
 
 
 def setup_render(plan, out_dir, samples):
@@ -365,11 +517,11 @@ def _engines():
 def main():
     argv = sys.argv[sys.argv.index("--") + 1 :]
     plan = json.loads(open(argv[0]).read())
-    glb, out_dir = argv[1], argv[2]
-    samples = int(argv[3]) if len(argv) > 3 else 16
+    out_dir = argv[1]
+    samples = int(argv[2]) if len(argv) > 2 else 16
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
-    sc.render.fps = plan["fps"]  # before the import, so animations come in at story fps
+    sc.render.fps = plan["fps"]
     pal = plan["palette"]
     rnd = random.Random(7)
     total = plan["frames"]
@@ -424,8 +576,8 @@ def main():
                     prop.rotation_euler.z = (f - b["from"]) / plan["fps"] * 0.6
                     prop.keyframe_insert("rotation_euler", index=2, frame=f)
 
-    arm = import_character(glb, pal["kit"])
-    animate_character(arm, plan["beats"])
+    for name, look in plan["cast"].items():
+        animate_character(build_character(look), plan["camera"], name)
 
     cam_data = bpy.data.cameras.new("cam")
     cam_data.sensor_fit = "VERTICAL"

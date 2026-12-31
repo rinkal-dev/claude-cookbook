@@ -36,12 +36,13 @@ const Limb: React.FC<{ len: number; r: number; color: string; stick: boolean }> 
   </mesh>
 );
 
-export const Figure: React.FC<{ action: Action; t: number; style: Style; kit: string }> = ({
-  action,
-  t,
-  style,
-  kit,
-}) => {
+export const Figure: React.FC<{
+  action: Action;
+  t: number;
+  style: Style;
+  kit: string;
+  hair?: string | null; // null = bald
+}> = ({ action, t, style, kit, hair = "#2b1d14" }) => {
   const stick = style === "stick";
   const p = poseAt(action, t);
   const arm = (side: 1 | -1, a: [number, number, number]) => (
@@ -106,7 +107,7 @@ export const Figure: React.FC<{ action: Action; t: number; style: Style; kit: st
           )}
           {/* head */}
           <group position={[0, 0.58, 0]} rotation={[p.headPitch, p.headYaw, 0]}>
-            {!stick && <Face action={action} t={t} />}
+            {!stick && <Face action={action} t={t} hair={hair} />}
             <mesh position={[0, 0.17, 0]} castShadow>
               <sphereGeometry args={[stick ? 0.14 : 0.16, 24, 18]} />
               <Mat color={SKIN} stick={stick} />
@@ -125,7 +126,11 @@ export const Figure: React.FC<{ action: Action; t: number; style: Style; kit: st
 };
 
 // Hair, brows and a mouth that change with the action: the face sells the emotion.
-const Face: React.FC<{ action: Action; t: number }> = ({ action, t }) => {
+const Face: React.FC<{ action: Action; t: number; hair: string | null }> = ({
+  action,
+  t,
+  hair,
+}) => {
   const open = action === "shock" || action === "fall" || action === "celebrate";
   const sad = action === "sad";
   const brow = action === "shock" ? 0.035 : sad ? -0.01 : action === "think" ? 0.02 : 0;
@@ -133,10 +138,12 @@ const Face: React.FC<{ action: Action; t: number }> = ({ action, t }) => {
   return (
     <>
       {/* hair cap */}
-      <mesh position={[0, 0.215, -0.012]} scale={[1.04, 0.78, 1.04]} castShadow>
-        <sphereGeometry args={[0.16, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color="#2b1d14" roughness={0.8} />
-      </mesh>
+      {hair && (
+        <mesh position={[0, 0.215, -0.012]} scale={[1.04, 0.78, 1.04]} castShadow>
+          <sphereGeometry args={[0.16, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshStandardMaterial color={hair} roughness={0.8} />
+        </mesh>
+      )}
       {[1, -1].map((s) => (
         <mesh
           key={s}

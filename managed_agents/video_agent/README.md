@@ -86,12 +86,27 @@ kit. ElevenLabs bills per character of narration.
 ```
 
 The same story, voice, captions and sound effects, but every shot is rendered in Blender (Eevee):
-real lighting and shadows, built city/nature/room/space/stage sets, and an animated character
-(RobotExpressive by Tomás Laulhé, CC0, downloaded once to `~/.cache/story-shorts/models/`).
+real lighting and shadows, built city/nature/room/space/stage sets, and a 3D cartoon character in
+the Ricks Clips style: a big white head with an ink outline, oval eyes, brows and a mouth that
+change with each action (smile, grin, shock, frown), lip-sync on the narration, blinks, and thin
+ink limbs posed by the same pose library as the three.js engine. The shirt uses `palette.kit`.
 Use the default three.js engine to check a story quickly, then render the final with Blender.
 Needs Blender (`brew install --cask blender`, or set `BLENDER=/path/to/blender`); 3d style only.
-Use your own rigged character with `STORY_SHORTS_CHARACTER=/path/char.glb` (its animations need
-the names in `scripts/blender_plan.py` → `ACTION_CLIPS`).
+
+## Many characters: the cast library (`--cast`)
+
+```bash
+./make-short "fred tries out for the team" --cast fred,coach,rex     # Claude writes with these
+./make-short --script skills/story-shorts/examples/tryout.json        # a hand-written cast story
+```
+
+Each character lives once in `skills/story-shorts/cast/<name>.json`: shirt and hair colour (or
+`null` for bald), body `thin`/`standard`/`fat`, height, a one-line description Claude writes from,
+and an optional ElevenLabs `voice` id. Add a character by adding a file. A story lists its `cast`;
+each beat says `who` it is about, `with` (up to two more on screen, who react) and `speaker`
+(`narrator` or a character in the shot; only the speaker lip-syncs, in their own voice).
+Starter cast: fred, maya, coach, rex. Without a cast a story has its one character, as before.
+Character voices need ElevenLabs; the offline Piper voice is the same for everyone.
 
 ## Skills included
 

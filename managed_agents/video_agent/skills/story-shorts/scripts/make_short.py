@@ -13,8 +13,8 @@ Voice: ElevenLabs when a key is found (ELEVENLABS_API_KEY, or the first line of
 ELEVENLABS_VOICE_ID and ELEVENLABS_MODEL pick the voice and model.
 
 Engine: three.js in Remotion by default (fast). --engine blender renders the 3D scenes in Blender
-(Eevee: real lighting and an animated character, slower) and Remotion adds captions and audio.
-BLENDER points at the Blender binary; STORY_SHORTS_CHARACTER at another rigged .glb character.
+(Eevee: real lighting, a 3D cartoon character in the Ricks Clips style with expressions and
+lip-sync; slower) and Remotion adds captions and audio. BLENDER points at the Blender binary.
 """
 
 from __future__ import annotations
@@ -39,12 +39,6 @@ REMOTION_DIR = SKILL_DIR / "remotion"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import blender_plan  # noqa: E402 - sibling module, pure Python
 
-CHARACTER_URL = (
-    "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/"
-    "RobotExpressive/RobotExpressive.glb"  # by Tomás Laulhé (Quaternius), CC0 1.0
-)
-CHARACTER_SHA256 = "047f5e5fb3bb6d378bd1df16ca6137f2a596c99b3a1b5690b4020c05aaf6f319"
-CHARACTER_CACHE = Path.home() / ".cache" / "story-shorts" / "models" / "RobotExpressive.glb"
 BLENDER_APP = Path("/Applications/Blender.app/Contents/MacOS/Blender")
 DEFAULT_MODEL = Path.home() / ".cache" / "story-shorts" / "voices" / "en_US-amy-medium.onnx"
 ELEVENLABS_TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
@@ -65,9 +59,89 @@ MIN_BEAT_FRAMES = 24
 CUT_ORDER = ("close", "wide", "low", "orbit", "side", "push", "high")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
+# Cast library: one JSON file per character, reused across stories (see SKILL.md).
+CAST_DIR = SKILL_DIR / "cast"
+CAST_NAME = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+BODIES = ("thin", "standard", "fat")
+NARRATOR = "narrator"
+MAX_CAST, MAX_WITH = 6, 2
+HERO = "hero"  # the single character of a script without a cast
+WITH_SPOTS = ([1.3, 0.0, -0.25], [-1.3, 0.0, -0.25])  # three.js coords, beside `who`
+REACTIONS = {"shock": "shock", "fall": "shock", "celebrate": "celebrate", "sad": "sad"}
 
-def validate(script: dict) -> list[str]:
-    """Return every problem with the script (empty list = valid)."""
+
+def look_problems(name: str, look: dict) -> list[str]:
+    """What is wrong with one cast file (empty list = fine)."""
+    errs = []
+    if not CAST_NAME.match(name):
+        errs.append(f"cast {name!r}: names are lowercase letters, digits, - or _")
+    if look.get("name") != name:
+        errs.append(f"cast {name!r}: `name` must match the file name")
+    if not HEX.match(str(look.get("shirt", ""))):
+        errs.append(f"cast {name!r}: `shirt` must be a #rrggbb colour")
+    if look.get("hair") is not None and not HEX.match(str(look["hair"])):
+        errs.append(f"cast {name!r}: `hair` must be a #rrggbb colour or null (bald)")
+    if look.get("body", "standard") not in BODIES:
+        errs.append(f"cast {name!r}: `body` must be one of {BODIES}")
+    height = look.get("height", 1.6)
+    if not isinstance(height, (int, float)) or not 1.2 <= height <= 2.0:
+        errs.append(f"cast {name!r}: `height` must be 1.2-2.0 (metres)")
+    if "voice" in look and not str(look["voice"]).strip():
+        errs.append(f"cast {name!r}: `voice` must be an ElevenLabs voice id (or leave it out)")
+    return errs
+
+
+def load_cast_library(cast_dir: Path = CAST_DIR) -> dict[str, dict]:
+    """Every character in the cast folder, by name; exits listing every bad file."""
+    lib, errs = {}, []
+    for path in sorted(cast_dir.glob("*.json")):
+        try:
+            look = json.loads(path.read_text())
+        except json.JSONDecodeError as err:
+            errs.append(f"{path.name}: not valid JSON ({err})")
+            continue
+        errs += look_problems(path.stem, look)
+        lib[path.stem] = look
+    if errs:
+        sys.exit("Fix the cast library:\n- " + "\n- ".join(errs))
+    return lib
+
+
+def cast_problems(script: dict, cast_lib: dict[str, dict]) -> list[str]:
+    """Rules for `cast` and each beat's `who` / `with` / `speaker`."""
+    cast = script.get("cast")
+    beats = script["beats"]
+    if cast is None:
+        if any(k in b for b in beats for k in ("who", "with", "speaker")):
+            return ["`who`/`with`/`speaker` need a top-level `cast` list"]
+        return []
+    if not isinstance(cast, list) or not 1 <= len(cast) <= MAX_CAST or len(set(cast)) != len(cast):
+        return [f"`cast` must list 1-{MAX_CAST} different character names"]
+    errs = [
+        f"`cast`: no character {n!r} in the cast library ({', '.join(sorted(cast_lib)) or 'empty'})"
+        for n in cast
+        if n not in cast_lib
+    ]
+    for i, b in enumerate(beats, 1):
+        who, others = b.get("who"), b.get("with", [])
+        speaker = b.get("speaker", NARRATOR)
+        if who not in cast:
+            errs.append(f"beat {i}: `who` must be one of the cast {cast}")
+        if not isinstance(others, list) or len(others) > MAX_WITH:
+            errs.append(f"beat {i}: `with` lists at most {MAX_WITH} other characters")
+            continue
+        if any(o not in cast for o in others) or who in others or len(set(others)) != len(others):
+            errs.append(f"beat {i}: `with` must be other cast members, each once, not `who`")
+        if speaker != NARRATOR and speaker not in [who, *others]:
+            errs.append(f"beat {i}: `speaker` must be {NARRATOR!r} or a character in the shot")
+        if len(others) + len(b.get("props", [])) > 4:
+            errs.append(f"beat {i}: `with` + `props` share 4 spots; use fewer")
+    return errs
+
+
+def validate(script: dict, cast_lib: dict[str, dict] | None = None) -> list[str]:
+    """Return every problem with the script (empty list = valid). cast_lib: the cast library
+    (loaded from CAST_DIR when the script has a cast and none is given)."""
     errors: list[str] = []
     beats = script.get("beats")
     if not isinstance(beats, list) or not 3 <= len(beats) <= 24:
@@ -106,7 +180,48 @@ def validate(script: dict) -> list[str]:
             errors.append(f"{where}: at most 4 props")
     if total_words > 220:
         errors.append(f"narration has {total_words} words; keep it under 220 (~75 s)")
-    return errors
+    if script.get("cast") is not None and cast_lib is None:
+        cast_lib = load_cast_library()
+    return errors + cast_problems(script, cast_lib or {})
+
+
+def beat_actors(script: dict, beat: dict) -> list[dict]:
+    """Who stands where in a beat (three.js coords), what they do and whether they lip-sync."""
+    if script.get("cast") is None:  # one character, who speaks every line (as before casts)
+        return [{"name": HERO, "pos": [0, 0, 0], "yaw": 0, "action": beat["action"], "talks": True}]
+    speaker = beat.get("speaker", NARRATOR)
+    actors = [
+        {
+            "name": beat["who"],
+            "pos": [0, 0, 0],
+            "yaw": 0,
+            "action": beat["action"],
+            "talks": speaker == beat["who"],
+        }
+    ]
+    for name, spot in zip(beat.get("with", []), WITH_SPOTS):  # noqa: B905
+        actors.append(
+            {
+                "name": name,
+                "pos": spot,
+                "yaw": -0.5 if spot[0] > 0 else 0.5,
+                "action": REACTIONS.get(beat["action"], "idle"),
+                "talks": speaker == name,
+            }
+        )
+    return actors
+
+
+def cast_looks(script: dict, palette: dict, cast_lib: dict[str, dict]) -> dict[str, dict]:
+    if script.get("cast") is None:
+        return {
+            HERO: {"shirt": palette["kit"], "hair": "#4a2f1d", "body": "standard", "height": 1.6}
+        }
+    keys = ("shirt", "hair", "body", "height")
+    return {
+        n: {k: cast_lib[n].get(k, d) for k, d in zip(keys, (None, None, "standard", 1.6))}  # noqa: B905
+        for n in script["cast"]
+    }
 
 
 def word_spans(words: list[str], n_frames: int, lead: int = 3, tail: int = 6) -> list[tuple]:
@@ -141,7 +256,11 @@ def caption_chunks(line: str, n_frames: int, emphasis: list[str]) -> list[list[d
 
 
 def build_timeline(
-    script: dict, durations: list[float], audio: list[str], sfx: dict[str, str]
+    script: dict,
+    durations: list[float],
+    audio: list[str],
+    sfx: dict[str, str],
+    cast_lib: dict[str, dict] | None = None,
 ) -> dict:
     """Frame-accurate timeline for the Remotion Story composition (pure: no I/O)."""
     width, height = FORMATS[script.get("format", "vertical")]
@@ -159,6 +278,7 @@ def build_timeline(
                 "setting": b.get("setting", "city"),
                 "action": b.get("action", "idle"),
                 "props": b.get("props", []),
+                "actors": beat_actors(script, {**b, "action": b.get("action", "idle")}),
                 "audio": audio[i],
                 "chunks": caption_chunks(b["line"].strip(), n, b.get("emphasis", [])),
             }
@@ -195,6 +315,7 @@ def build_timeline(
         "height": height,
         "durationInFrames": cursor,
         "palette": palette,
+        "cast": cast_looks(script, palette, cast_lib or {}),
         "beats": beats,
         "cuts": cuts,
     }
@@ -235,9 +356,10 @@ def elevenlabs_key() -> str:
     return key
 
 
-def narrate_elevenlabs(text: str, key: str, out_wav: Path) -> float:
-    """Synthesize one line with ElevenLabs (MP3), convert it to WAV; return its length in seconds."""
-    voice = os.environ.get("ELEVENLABS_VOICE_ID", ELEVENLABS_VOICE)
+def narrate_elevenlabs(text: str, key: str, out_wav: Path, voice_id: str | None = None) -> float:
+    """Synthesize one line with ElevenLabs (MP3), convert it to WAV; return its length in seconds.
+    voice_id: a character's voice; default = ELEVENLABS_VOICE_ID or the narrator voice."""
+    voice = voice_id or os.environ.get("ELEVENLABS_VOICE_ID", ELEVENLABS_VOICE)
     url = ELEVENLABS_TTS_URL.format(voice_id=urllib.parse.quote(voice, safe=""))
     url += "?" + urllib.parse.urlencode({"output_format": "mp3_44100_128"})
     body = {
@@ -345,24 +467,6 @@ def blender_binary() -> str:
     return found
 
 
-def character_model() -> Path:
-    """The rigged character: STORY_SHORTS_CHARACTER, else the cached CC0 robot (downloaded once)."""
-    custom = os.environ.get("STORY_SHORTS_CHARACTER")
-    if custom:
-        return Path(custom)
-    if not CHARACTER_CACHE.exists():
-        import hashlib
-
-        print("downloading the 3D character (CC0, 0.5 MB) ...", flush=True)
-        with urllib.request.urlopen(CHARACTER_URL, timeout=60) as resp:  # noqa: S310 - fixed URL
-            data = resp.read()
-        if hashlib.sha256(data).hexdigest() != CHARACTER_SHA256:
-            sys.exit("The downloaded character file did not match its checksum; not using it.")
-        CHARACTER_CACHE.parent.mkdir(parents=True, exist_ok=True)
-        CHARACTER_CACHE.write_bytes(data)
-    return CHARACTER_CACHE
-
-
 def render_blender_background(timeline: dict, run_dir: Path, samples: int) -> Path:
     """Render the 3D scenes with Blender into run_dir/scene.mp4 (silent, no captions)."""
     plan = run_dir / "plan.json"
@@ -377,7 +481,6 @@ def render_blender_background(timeline: dict, run_dir: Path, samples: int) -> Pa
         str(Path(__file__).resolve().parent / "blender_scene.py"),
         "--",
         str(plan),
-        str(character_model()),
         str(frames),
         str(samples),
     ]
@@ -451,7 +554,8 @@ def main() -> None:
     args = ap.parse_args()
 
     script = json.loads(args.script.read_text())
-    errors = validate(script)
+    cast_lib = load_cast_library() if script.get("cast") is not None else {}
+    errors = validate(script, cast_lib)
     if errors:
         sys.exit("Fix the story script:\n- " + "\n- ".join(errors))
     if args.engine == "blender" and script.get("style", "3d") != "3d":
@@ -476,17 +580,20 @@ def main() -> None:
     try:
         durations, audio = [], []
         print(f"voice: {voice}", flush=True)
+        if voice == "piper" and any(c.get("voice") for c in cast_lib.values()):
+            print("note: Piper has one voice; character voices need ElevenLabs", flush=True)
         for i, beat in enumerate(script["beats"], 1):
             wav = run_dir / f"beat-{i:02d}.wav"
             line = beat["line"].strip()
             if voice == "elevenlabs":
-                durations.append(narrate_elevenlabs(line, el_key, wav))
+                who = cast_lib.get(beat.get("speaker", NARRATOR), {})
+                durations.append(narrate_elevenlabs(line, el_key, wav, who.get("voice")))
             else:
                 durations.append(narrate(line, args.model, wav))
             audio.append(wav.relative_to(public).as_posix())
             print(f"narrated beat {i}/{len(script['beats'])} ({durations[-1]:.1f}s)", flush=True)
         sfx = {k: p.relative_to(public).as_posix() for k, p in make_sfx(public / "sfx").items()}
-        timeline = build_timeline(script, durations, audio, sfx)
+        timeline = build_timeline(script, durations, audio, sfx, cast_lib)
         if args.engine == "blender":
             secs = timeline["durationInFrames"] / FPS
             print(f"rendering the 3D scenes in Blender ({secs:.1f}s of video) ...", flush=True)

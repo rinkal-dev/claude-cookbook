@@ -24,6 +24,9 @@ A short lives or dies on its script. Rules:
 - Spoken, punchy language. Contractions. Numbers as words when spoken ("three days").
 - Match each beat's **action** to what the line says; change **setting** when the story moves.
 - Put 1–2 **emphasis** words per beat (they turn the accent colour in captions).
+- **With a cast** (several characters): the narrator sets the scene; characters speak their own
+  short lines in the first person ("You'll never win."). Put whoever the beat is about in `who`,
+  the others it needs on screen in `with`, and set `speaker` to whoever says the line.
 - Sound effects mark turns: `hit`/`boom` for bad news, `riser` before a reveal, `ding` for wins,
   `pop` for small beats, `whoosh` (the default) for scene changes, `none` to keep it quiet.
 
@@ -52,6 +55,37 @@ A short lives or dies on its script. Rules:
 | `props` (optional, ≤ 4) | `ball` · `box` · `tree` · `house` · `car` · `phone` · `money` · `trophy` · `rocket` |
 | `sfx` (optional) | `whoosh` · `hit` · `boom` · `pop` · `ding` · `riser` · `none` |
 | `palette` (optional) | `accent` (captions/highlights), `kit` (character's shirt), `bg` (for `void`) as `#rrggbb` |
+
+### Characters (optional): the cast library
+Each character is defined once in `<skill_dir>/cast/<name>.json` and reused in every story:
+```json
+{"name": "fred", "description": "Eager underdog runner, always trying too hard.",
+ "shirt": "#e63946", "hair": "#4a2f1d", "body": "standard", "height": 1.6}
+```
+`hair` is a colour or `null` (bald) · `body` is `thin` · `standard` · `fat` · `height` 1.2–2.0 m ·
+optional `voice` = an ElevenLabs voice id for that character's lines.
+
+A story that uses them lists them in `cast` and says, per beat, who is in the shot:
+```json
+{
+  "title": "The Tryout",
+  "cast": ["fred", "coach", "rex"],
+  "beats": [
+    {"line": "Fred had one shot at making the team.", "who": "fred", "speaker": "narrator",
+     "setting": "city", "action": "run"},
+    {"line": "You'll never make it, Fred.", "who": "rex", "with": ["fred"], "speaker": "rex",
+     "setting": "stage", "action": "point"}
+  ]
+}
+```
+| Field | Meaning |
+|---|---|
+| `cast` | 1–6 names from the cast library |
+| `who` (required with a cast) | the character the beat is about: centre of the shot, does the `action` |
+| `with` (optional) | up to 2 more characters beside `who`; they react (shocked at a shock or fall, celebrating, sad) or stand idle. `with` + `props` share 4 spots |
+| `speaker` (optional) | `narrator` (default) or a character in the shot; that character's mouth moves and their `voice` reads the line |
+
+Without `cast`, the story has one character (its shirt is `palette.kit`) as before.
 
 Long beats are split into 2–3 camera cuts automatically, so the edit stays fast.
 Validate before rendering: `python3 <skill_dir>/scripts/make_short.py /tmp/story.json --check`

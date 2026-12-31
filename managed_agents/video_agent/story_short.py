@@ -3,6 +3,7 @@ story-shorts pipeline narrates, animates, captions and renders it.
 
     ./make-short "a shy kid who becomes a chess champion"
     ./make-short "a cat that runs a bakery" --seconds 20 --style stick --format landscape
+    ./make-short "fred tries out for the team" --cast fred,coach,rex   # characters from cast/
     ./make-short --script output/a-shy-kid.json      # re-render a script you edited (no API call)
 """
 
@@ -35,8 +36,9 @@ make_short = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(make_short)
 
 
-def story_schema() -> dict[str, Any]:
-    """JSON schema for the script, built from the renderer's own lists so they can't drift."""
+def story_schema(cast: list[str] | None = None) -> dict[str, Any]:
+    """JSON schema for the script, built from the renderer's own lists so they can't drift.
+    With a cast, every beat also says who acts, who else is in the shot and who speaks."""
     enum = lambda values: {"type": "string", "enum": list(values)}  # noqa: E731
     beat = {
         "type": "object",
@@ -52,6 +54,13 @@ def story_schema() -> dict[str, Any]:
         "required": ["line", "setting", "action", "camera", "props", "sfx", "emphasis"],
         "additionalProperties": False,
     }
+    if cast:
+        beat["properties"] |= {
+            "who": enum(cast),
+            "with": {"type": "array", "items": enum(cast)},
+            "speaker": enum((make_short.NARRATOR, *cast)),
+        }
+        beat["required"] = [*beat["required"], "who", "with", "speaker"]
     hex_color = {"type": "string", "description": "#rrggbb"}
     return {
         "type": "object",
@@ -96,16 +105,28 @@ def clean(script: dict[str, Any]) -> dict[str, Any]:
     return script
 
 
+def cast_brief(cast: list[str], cast_lib: dict[str, dict]) -> str:
+    lines = [f"- {n}: {cast_lib[n].get('description', '')}".rstrip(": ") for n in cast]
+    return "\n\nCharacters (use only these, by these names):\n" + "\n".join(lines)
+
+
 def write_story(
-    client: anthropic.Anthropic, prompt: str, seconds: int, style: str, fmt: str
+    client: anthropic.Anthropic,
+    prompt: str,
+    seconds: int,
+    style: str,
+    fmt: str,
+    cast: list[str] | None = None,
+    cast_lib: dict[str, dict] | None = None,
 ) -> dict[str, Any]:
     words = round(seconds * WORDS_PER_SECOND)
+    brief = cast_brief(cast, cast_lib or {}) if cast else ""
     messages: list[dict[str, Any]] = [
         {
             "role": "user",
             "content": (
                 f"Story idea: {prompt}\n\nTarget length: about {seconds} seconds of narration "
-                f"(~{words} words in total across all beats)."
+                f"(~{words} words in total across all beats).{brief}"
             ),
         }
     ]
@@ -117,7 +138,7 @@ def write_story(
             messages=messages,
             output_config={
                 "effort": "medium",
-                "format": {"type": "json_schema", "schema": story_schema()},
+                "format": {"type": "json_schema", "schema": story_schema(cast)},
             },
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
@@ -128,7 +149,9 @@ def write_story(
             sys.exit("The story was cut off (max_tokens). Try a shorter --seconds.")
         text = next(b.text for b in response.content if b.type == "text")
         script = clean(json.loads(text)) | {"style": style, "format": fmt}
-        errors = make_short.validate(script)
+        if cast:
+            script["cast"] = cast
+        errors = make_short.validate(script, cast_lib)
         if not errors:
             return script
         print(f"Script needed fixes (attempt {attempt + 1}): {'; '.join(errors)}", flush=True)
@@ -152,6 +175,10 @@ def main() -> None:
     ap.add_argument("--style", choices=make_short.STYLES, default="3d")
     ap.add_argument("--format", choices=list(make_short.FORMATS), default="vertical")
     ap.add_argument("--script", type=Path, help="Render this script JSON instead of writing one")
+    ap.add_argument(
+        "--cast",
+        help="Comma-separated characters from skills/story-shorts/cast/ (e.g. fred,maya,rex)",
+    )
     ap.add_argument("--out-dir", type=Path, default=ROOT / "output")
     ap.add_argument(
         "--engine",
@@ -188,10 +215,22 @@ def main() -> None:
             or has_profile
         ):
             sys.exit(NO_CREDENTIALS)
+        cast = [n.strip() for n in args.cast.split(",") if n.strip()] if args.cast else None
+        cast_lib = make_short.load_cast_library() if cast else {}
+        if cast:
+            errors = make_short.cast_problems({"cast": cast, "beats": []}, cast_lib)
+            if errors:
+                sys.exit("; ".join(errors))
         print("Writing the story with Claude...", flush=True)
         try:
             script = write_story(
-                anthropic.Anthropic(), prompt, args.seconds, args.style, args.format
+                anthropic.Anthropic(),
+                prompt,
+                args.seconds,
+                args.style,
+                args.format,
+                cast,
+                cast_lib,
             )
         except anthropic.AuthenticationError:
             sys.exit("Your Anthropic credentials were rejected. " + NO_CREDENTIALS)

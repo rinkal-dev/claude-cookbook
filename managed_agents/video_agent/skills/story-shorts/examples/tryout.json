@@ -1,0 +1,19 @@
+{
+  "title": "The Tryout",
+  "style": "3d",
+  "format": "vertical",
+  "palette": {"accent": "#ffd23f", "kit": "#e63946"},
+  "cast": ["fred", "coach", "rex"],
+  "beats": [
+    {"line": "Fred had one shot at making the team.", "who": "fred", "speaker": "narrator",
+     "setting": "city", "action": "run", "emphasis": ["one"], "sfx": "whoosh"},
+    {"line": "You'll never make it, Fred.", "who": "rex", "with": ["fred"], "speaker": "rex",
+     "setting": "stage", "action": "point", "emphasis": ["never"], "sfx": "hit"},
+    {"line": "Then the coach blew the whistle.", "who": "coach", "with": ["fred", "rex"],
+     "speaker": "narrator", "setting": "stage", "action": "wave", "emphasis": ["whistle"], "sfx": "pop"},
+    {"line": "Fred, you're on the team.", "who": "coach", "with": ["fred"], "speaker": "coach",
+     "setting": "stage", "action": "point", "emphasis": ["team"], "sfx": "riser"},
+    {"line": "I did it!", "who": "fred", "with": ["coach"], "speaker": "fred",
+     "setting": "stage", "action": "celebrate", "emphasis": ["did"], "sfx": "ding", "props": ["trophy"]}
+  ]
+}

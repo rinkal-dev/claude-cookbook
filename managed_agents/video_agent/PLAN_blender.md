@@ -45,3 +45,22 @@ character. The three.js engine stays the default for quick previews.
 
 Not verified: `--engine blender` with an ElevenLabs voice (no key), a Claude-written story
 (no API credentials), a custom `STORY_SHORTS_CHARACTER`, landscape/square formats.
+
+## Update (2026-12-31): Ricks Clips style 3D character (user: "characters are not in 3D, refer the RicksClips video")
+Finding: the Ricks Clips kit's own characters are 2D SVG cards in a 3D world. The user chose a real 3D
+character in that style (sets to be upgraded later, separately).
+- Robot (RobotExpressive download, checksum, `STORY_SHORTS_CHARACTER`) removed.
+- `blender_plan.py`: `pose_at` (a port of `poses.ts`), `face_at` (an expression per action, blinks,
+  lip-sync on the caption word timings), and per-frame `pose` + `face` in the plan.
+- `blender_scene.py`: a procedural character with these parts:
+  - a white egg head with an inverted-hull ink outline;
+  - oval eyes with glints, brows that tilt and raise, and 6 mouths (smile, grin + teeth, o, frown, flat, talk);
+  - a hair cap, a shirt in `palette.kit`, and ink limbs with hands and shoes;
+  - pivots keyed every frame.
+Verify:
+- Tests: 51/51 OK, including pose-port values, lip-sync, blinks and every action having a pose and face.
+- `ruff` and `tsc` are clean.
+- A half-size test render was checked by eye. It found two bugs, both fixed: the teeth showing
+  on every mouth, and the sleeves looking like shoulder pads.
+- End-to-end `comeback.json`: 1080×1920, 19.3 s, h264 + aac, **13 min 16 s**; frames checked by eye.
+Not verified: the ElevenLabs voice with Blender; landscape/square formats.

@@ -47,14 +47,6 @@ class BlenderPlanTest(unittest.TestCase):
         self.assertEqual(plan["settings"], ["city", "stage"])
         json.dumps(plan)  # must be JSON for Blender
 
-    def test_actions_map_to_character_clips(self) -> None:
-        beats = blender_plan.build_plan(timeline())["beats"]
-        self.assertEqual(
-            [(b["clip"], b["loop"]) for b in beats],
-            [("Running", True), ("Death", False), ("Dance", True)],
-        )
-        self.assertEqual(set(blender_plan.ACTION_CLIPS), set(make_short.ACTIONS))
-
     def test_run_scrolls_the_world_and_resets_each_beat(self) -> None:
         tl = timeline()
         plan = blender_plan.build_plan(tl)
@@ -82,6 +74,46 @@ class BlenderPlanTest(unittest.TestCase):
         self.assertAlmostEqual(late["target"][2], 0.25)
         self.assertLessEqual(len(plan["beats"][2]["props"]), 4)
 
+    def test_pose_port_matches_poses_ts(self) -> None:
+        # values worked out by hand from remotion/src/poses.ts
+        self.assertEqual(blender_plan.pose_at("idle", 0)["armL"], [0.0, 0.12, -0.15])
+        fall = blender_plan.pose_at("fall", 2.0)  # fully fallen
+        self.assertAlmostEqual(fall["rootPitch"], -1.45)
+        self.assertAlmostEqual(fall["headPitch"], 0.3)
+        run = blender_plan.pose_at("run", 0.25 / 1.5)  # quarter cycle: legs at full stride
+        self.assertAlmostEqual(run["legL"][0], -0.85)
+        self.assertAlmostEqual(run["lean"], 0.22)
+        self.assertAlmostEqual(blender_plan.pose_at("sad", 1)["headPitch"], 0.55)
+        for action in make_short.ACTIONS:
+            blender_plan.pose_at(action, 0.5)  # every story action has a pose
+        with self.assertRaises(ValueError):
+            blender_plan.pose_at("moonwalk", 0)
+
+    def test_every_frame_has_pose_and_face(self) -> None:
+        plan = blender_plan.build_plan(timeline())
+        actors = [a for c in plan["camera"] for a in c["actors"].values()]
+        self.assertEqual(len(actors), len(plan["camera"]))  # one character, every frame
+        self.assertTrue(all("pose" in a and "face" in a for a in actors))
+        self.assertEqual(set(blender_plan.EXPRESSIONS), set(make_short.ACTIONS))
+        mouths = {a["face"]["mouth"] for a in actors}
+        self.assertLessEqual(mouths, set(blender_plan.MOUTHS))
+
+    def test_mouth_talks_during_words_and_rests_between(self) -> None:
+        words = [[{"text": "hi", "from": 10, "to": 22}]]
+        mouth = [blender_plan.face_at("idle", words, f, f + 1)["mouth"] for f in range(30)]
+        self.assertEqual(mouth[5], "smile")  # before the word
+        self.assertEqual(mouth[10:13], ["talk"] * 3)  # open ...
+        self.assertEqual(mouth[13:16], ["smile"] * 3)  # ... closed, on threes
+        self.assertEqual(mouth[25], "smile")  # after the word
+        self.assertEqual(blender_plan.face_at("shock", words, 10, 11)["mouth"], "o")  # open already
+        silent = blender_plan.face_at("idle", words, 10, 11, talks=False)  # not the speaker
+        self.assertEqual(silent["mouth"], "smile")
+
+    def test_blinks_but_not_while_shocked(self) -> None:
+        self.assertEqual(blender_plan.face_at("idle", [], 0, 0)["eye"], 0.12)
+        self.assertEqual(blender_plan.face_at("idle", [], 10, 10)["eye"], 1.0)
+        self.assertEqual(blender_plan.face_at("shock", [], 0, 0)["eye"], 1.35)
+
     def test_stick_style_is_refused(self) -> None:
         tl = timeline()
         tl["style"] = "stick"
@@ -101,18 +133,6 @@ class EngineOptionTest(unittest.TestCase):
         ):
             make_short.blender_binary()
         self.assertIn("brew install --cask blender", str(err.exception))
-
-    def test_downloaded_character_must_match_its_checksum(self) -> None:
-        resp = mock.MagicMock()
-        resp.__enter__.return_value.read.return_value = b"not the robot"
-        with (
-            mock.patch.dict("os.environ", {}, clear=True),
-            mock.patch.object(make_short, "CHARACTER_CACHE", Path("/nonexistent/robot.glb")),
-            mock.patch.object(make_short.urllib.request, "urlopen", return_value=resp),
-            self.assertRaises(SystemExit) as err,
-        ):
-            make_short.character_model()
-        self.assertIn("checksum", str(err.exception))
 
 
 if __name__ == "__main__":
