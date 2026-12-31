@@ -185,7 +185,7 @@ def build_space(root, rnd, accent):
 
 
 def build_stage(root, rnd, accent):
-    add("cyl", (0, 0, 0.15), (9, 9, 0.3), "#2a2a33", root, rough=0.25)
+    add("cyl", (0, 0, -0.15), (9, 9, 0.3), "#2a2a33", root, rough=0.25)  # top at floor level
     add("cube", (0, 6, 4), (20, 0.3, 8), accent, root, rough=0.9)  # curtain
     for x in range(-9, 10, 1):
         add("cyl", (x, 5.8, 4), (0.5, 0.5, 8), accent, root, rough=0.9)
@@ -324,8 +324,16 @@ def animate_character(arm, beats):
             strip.repeat = b["duration"] / length
             strip.extrapolation = "NOTHING"
         else:
-            strip.action_frame_end = a0 + min(length, b["duration"])
-            strip.extrapolation = "HOLD_FORWARD"  # keep the final pose until the next beat
+            play = int(min(length, b["duration"]))
+            strip.action_frame_end = a0 + play
+            strip.extrapolation = "NOTHING"
+            if start + play < end:  # hold the final pose until this beat ends, not beyond
+                hold = track.strips.new(f"{i}_hold", int(start + play), action)
+                if hasattr(hold, "action_slot") and getattr(action, "slots", None):
+                    hold.action_slot = action.slots[0]
+                hold.action_frame_start, hold.action_frame_end = a0 + play - 1, a0 + play
+                hold.scale = end - start - play
+                hold.extrapolation = "NOTHING"
         strip.frame_end = min(strip.frame_end, end)
 
 
@@ -358,7 +366,7 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1 :]
     plan = json.loads(open(argv[0]).read())
     glb, out_dir = argv[1], argv[2]
-    samples = int(argv[3]) if len(argv) > 3 else 32
+    samples = int(argv[3]) if len(argv) > 3 else 16
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.fps = plan["fps"]  # before the import, so animations come in at story fps

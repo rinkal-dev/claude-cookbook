@@ -160,7 +160,7 @@ def main() -> None:
         help="three = fast render; blender = real 3D lighting and an animated character (slower)",
     )
     ap.add_argument(
-        "--samples", type=int, default=32, help="Blender render samples (more = smoother, slower)"
+        "--samples", type=int, default=16, help="Blender render samples (more = smoother, slower)"
     )
     ap.add_argument(
         "--voice",

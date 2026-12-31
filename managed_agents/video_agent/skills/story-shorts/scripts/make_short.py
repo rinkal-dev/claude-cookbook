@@ -445,7 +445,7 @@ def main() -> None:
         help="three = fast three.js render; blender = real lighting and an animated character",
     )
     ap.add_argument(
-        "--samples", type=int, default=32, help="Blender render samples (more = smoother, slower)"
+        "--samples", type=int, default=16, help="Blender render samples (more = smoother, slower)"
     )
     ap.add_argument("--check", action="store_true", help="validate the script and exit")
     args = ap.parse_args()
