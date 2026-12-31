@@ -1,0 +1,287 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Gate 1 v4 — S01 Cold Open Upgrade Test</title>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #181818; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script type="module">
+import * as THREE from '/kit/vendor/three.module.js';
+import { initPuppets, svgFor, metrics, CARD } from '/kit/puppets.mjs';
+import * as char2d from '/puppets/char2d.mjs';
+import * as memes from '/puppets/memes.mjs';
+import * as memes2 from '/puppets/memes2.mjs';
+import * as memes3 from '/puppets/memes3.mjs';
+import * as bodies from '/puppets/bodies.mjs';
+import * as cast from '/puppets/cast.mjs';
+import * as castkit from '/puppets/castkit.mjs';
+import * as grips from '/puppets/grips.mjs';
+import * as hairLib from '/puppets/hair_lib.mjs';
+import * as headWear from '/puppets/head_wear.mjs';
+import * as faceGear from '/puppets/face_gear.mjs';
+import * as marathonSheet from '/puppets/sheets/marathon.mjs';
+import { LIB as motionLIB } from '/motion/library.mjs';
+import * as clothLive from '/motion/cloth_live.mjs';
+import * as m_idle from '/motion/moves/idle.mjs';
+import { makeSandboxKit } from '/ep/char_face_test_v1/sandbox_faces.mjs';
+import { applyPolyHavenHDRI } from '/ep/sets_v3/pbr_assets.js';
+import { build as buildDesk } from '/ep/sets_v4/desk_v4.js';
+
+const baseCastMap = Object.fromEntries(marathonSheet.CAST.map(sp => [sp.name, sp]));
+const { SANDBOX_FACES, buildSandboxSpecs } = makeSandboxKit({ char2d, memes, hairLib, headWear, faceGear, castkit });
+const castIndex = { ...baseCastMap, ...buildSandboxSpecs(baseCastMap) };
+const memesMerged = { ...memes, MEMES: { ...memes.MEMES, ...SANDBOX_FACES } };
+const motion = { LIB: motionLIB, mods: { idle: m_idle }, cloth: clothLive };
+initPuppets({ char2d, memes: memesMerged, memes2, memes3, bodies, cast, castkit, castIndex, grips, motion });
+
+const B2T = p => new THREE.Vector3(p[0], p[2], -p[1]);
+
+// Mandatory House-Style SVG ID isolation helper (keeps inline document + puppet SVGs clash-free!)
+let svgSeq = 0;
+function scopeSvgIds(svg, pfx) {
+  const ids = new Set([...svg.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+  if (!ids.size) return svg;
+  let out = svg;
+  for (const id of ids) {
+    const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out
+      .replace(new RegExp(`\\bid="${esc}"`, 'g'), `id="${pfx}${id}"`)
+      .replace(new RegExp(`url\\(#${esc}\\)`, 'g'), `url(#${pfx}${id})`)
+      .replace(new RegExp(`href="#${esc}"`, 'g'), `href="#${pfx}${id}"`);
+  }
+  return out;
+}
+
+function svgToCanvasTexture(svg, width, height) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = width; c.height = height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(url);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      resolve(tex);
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+}
+
+// Inline SVG for the 1904 Olympic Marathon Course Approval document (ZERO organizer/runner names!)
+function buildApprovalDocSVG() {
+  const raw = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1140" width="900" height="1140">
+    <defs>
+      <linearGradient id="paperBase" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f7efdc"/>
+        <stop offset="0.52" stop-color="#f2e6cb"/>
+        <stop offset="1" stop-color="#e5d4b0"/>
+      </linearGradient>
+      <radialGradient id="edgeAge" cx="0.5" cy="0.48" r="0.68">
+        <stop offset="0.72" stop-color="#f4e9d0" stop-opacity="0"/>
+        <stop offset="1" stop-color="#a88c5c" stop-opacity="0.34"/>
+      </radialGradient>
+      <radialGradient id="wineEdge" cx="0.06" cy="0.80" r="0.22">
+        <stop offset="0" stop-color="#6e1622" stop-opacity="0.34"/>
+        <stop offset="0.62" stop-color="#872330" stop-opacity="0.18"/>
+        <stop offset="1" stop-color="#872330" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    <!-- Aged cream parchment background -->
+    <rect x="0" y="0" width="900" height="1140" fill="url(#paperBase)"/>
+    <rect x="0" y="0" width="900" height="1140" fill="url(#edgeAge)"/>
+
+    <!-- Subtle decorative double-line official border -->
+    <rect x="34" y="34" width="832" height="1072" fill="none" stroke="#3b2b1e" stroke-width="4.5"/>
+    <rect x="44" y="44" width="812" height="1052" fill="none" stroke="#6c5338" stroke-width="1.8"/>
+
+    <!-- Wine stain creeping onto lower-left edge beside the bottle -->
+    <circle cx="48" cy="910" r="118" fill="url(#wineEdge)"/>
+    <circle cx="52" cy="910" r="88" fill="none" stroke="#6f1622" stroke-width="6" stroke-opacity="0.26"/>
+    <circle cx="110" cy="952" r="24" fill="#6f1622" fill-opacity="0.14"/>
+
+    <!-- Minimal top crest emblem (no names!) -->
+    <circle cx="450" cy="112" r="34" fill="none" stroke="#8a6526" stroke-width="3.2"/>
+    <circle cx="450" cy="112" r="26" fill="none" stroke="#8a6526" stroke-width="1.4" stroke-dasharray="4 3"/>
+    <text x="450" y="121" font-family="Georgia, serif" font-size="25" font-weight="bold" fill="#704d16" text-anchor="middle">III</text>
+
+    <!-- Vintage Header -->
+    <text x="450" y="196" font-family="Georgia, serif" font-size="40" font-weight="bold" letter-spacing="2.2" fill="#211712" text-anchor="middle">1904 OLYMPIC MARATHON</text>
+    <line x1="94" y1="216" x2="806" y2="216" stroke="#3b2b1e" stroke-width="2.5"/>
+    <text x="450" y="264" font-family="Georgia, serif" font-size="34" font-weight="bold" letter-spacing="3" fill="#7a2420" text-anchor="middle">OFFICIAL COURSE APPROVAL</text>
+    <text x="450" y="306" font-family="Courier New, monospace" font-size="22" font-weight="bold" fill="#322419" text-anchor="middle">St. Louis, August 30, 1904</text>
+    <line x1="164" y1="328" x2="736" y2="328" stroke="#6c5338" stroke-width="1.5"/>
+
+    <!-- 5 Checked Historical-Absurd Approval Boxes -->
+    <!-- Row 1 -->
+    <rect x="82" y="372" width="38" height="38" fill="#faf3e3" stroke="#261b14" stroke-width="3.2"/>
+    <path d="M89,391 L99,403 L115,377" fill="none" stroke="#182052" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="138" y="396" font-family="Georgia, serif" font-size="25.5" font-weight="bold" fill="#1e1510">Course length: ~24.8 miles</text>
+    <text x="138" y="427" font-family="Courier New, monospace" font-size="20" font-weight="bold" fill="#2e2218">(dirt roads, 7 steep hills, active traffic &amp; street dust)</text>
+
+    <!-- Row 2 -->
+    <rect x="82" y="472" width="38" height="38" fill="#faf3e3" stroke="#261b14" stroke-width="3.2"/>
+    <path d="M89,492 L100,504 L117,478" fill="none" stroke="#182052" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="138" y="499" font-family="Georgia, serif" font-size="25.5" font-weight="bold" fill="#1e1510">Stray &amp; wild dogs on course: Permitted</text>
+
+    <!-- Row 3 -->
+    <rect x="82" y="556" width="38" height="38" fill="#faf3e3" stroke="#261b14" stroke-width="3.2"/>
+    <path d="M88,576 L99,588 L116,561" fill="none" stroke="#182052" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="138" y="580" font-family="Georgia, serif" font-size="25.5" font-weight="bold" fill="#1e1510">Official water stations: ONE well only</text>
+    <text x="138" y="611" font-family="Courier New, monospace" font-size="20" fill="#7a2420" font-weight="bold">(no water until ~Mile 12)</text>
+
+    <!-- Row 4 -->
+    <rect x="82" y="656" width="38" height="38" fill="#faf3e3" stroke="#261b14" stroke-width="3.2"/>
+    <path d="M89,676 L99,688 L117,660" fill="none" stroke="#182052" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="138" y="680" font-family="Georgia, serif" font-size="25.5" font-weight="bold" fill="#1e1510">Medical / dust safety review: Skipped</text>
+    <text x="138" y="711" font-family="Courier New, monospace" font-size="20" font-weight="bold" fill="#2e2218">(dust inhalation test &quot;looks fine&quot;)</text>
+
+    <!-- Row 5 -->
+    <rect x="82" y="756" width="38" height="38" fill="#faf3e3" stroke="#261b14" stroke-width="3.2"/>
+    <path d="M88,776 L98,788 L118,759" fill="none" stroke="#182052" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="138" y="784" font-family="Georgia, serif" font-size="26" font-weight="bold" fill="#7a2420">Approval status: READY TO SIGN</text>
+
+    <line x1="82" y1="840" x2="818" y2="840" stroke="#4a3828" stroke-width="2" stroke-dasharray="8 6"/>
+
+    <!-- Bold SIGN HERE line + oversized sloppy drunk ink signature slashing right across it! -->
+    <text x="86" y="924" font-family="Georgia, serif" font-size="38" font-weight="bold" letter-spacing="1.8" fill="#1c120d">SIGN HERE:</text>
+    <line x1="336" y1="932" x2="810" y2="932" stroke="#1c120d" stroke-width="4.2"/>
+
+    <!-- Sloppy, oversized, slightly drunk indigo ink scribble crossing right over & past SIGN HERE -->
+    <path d="M294,910 C320,842 358,838 352,922 C346,978 398,856 426,876 C458,898 408,972 456,954 C506,936 520,860 546,904 C570,942 544,992 598,950 C634,922 652,882 690,934 C724,980 762,896 812,958 C830,980 848,966 862,938"
+      fill="none" stroke="#16204c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.93"/>
+    <path d="M312,970 C390,938 486,958 584,968 C674,978 748,948 836,982"
+      fill="none" stroke="#1a2658" stroke-width="5.2" stroke-linecap="round" stroke-opacity="0.86"/>
+    <!-- Stray ink blots & shaky flick near wine ring -->
+    <circle cx="242" cy="968" r="7.5" fill="#16204c" fill-opacity="0.88"/>
+    <circle cx="262" cy="980" r="3.6" fill="#16204c" fill-opacity="0.72"/>
+    <circle cx="606" cy="1008" r="5.0" fill="#16204c" fill-opacity="0.78"/>
+    <path d="M848,936 L878,926" fill="none" stroke="#16204c" stroke-width="3.2" stroke-linecap="round" stroke-opacity="0.72"/>
+
+    <text x="572" y="1032" font-family="Courier New, monospace" font-size="16" fill="#5e4d3c" text-anchor="middle">Official Committee Stamp Pending  ·  Form IV-B</text>
+  </svg>`;
+  return scopeSvgIds(raw, `doc${++svgSeq}_`);
+}
+
+let state = null;
+const W = 720, H = 1280;
+
+window.initS01 = async () => {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.96; // look_override.json exposure
+  renderer.setSize(W, H, false);
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  await applyPolyHavenHDRI(THREE, renderer, scene, '/ep/assets/look_light/hdris/lonely_road_afternoon_puresky_1k.hdr', 0.42);
+
+  const docTex = await svgToCanvasTexture(buildApprovalDocSVG(), 1200, 1520);
+  const deskInfo = await buildDesk(THREE, scene, 's01_approval', { docTex });
+
+  // Organizer behind desk (locked baseline: flat white face, stovepipe, monocle, victorianGent)
+  const entry = { puppet: 'cast:organizer', height: 1.98 };
+  const m = metrics(entry);
+  const k = entry.height / m.px;
+  const planeGeo = new THREE.PlaneGeometry(1, 1);
+  planeGeo.translate(0, 0.5 - (CARD.H - CARD.GY) / CARD.H, 0);
+  const orgSvgBase = async (mt) => {
+    let svg = svgFor(entry, { view: 'front', dir: 1, pose: 'm:idle/B', face: 'k:smug', mouth: 'closed', blink: mt > 0.78 && mt < 0.88, mt, lit: true });
+    svg = scopeSvgIds(svg, `org${++svgSeq}_`);
+    return await svgToCanvasTexture(svg, Math.round(CARD.W * 1.6), Math.round(CARD.H * 1.6));
+  };
+  const orgTex = await orgSvgBase(0.0);
+  const orgMesh = new THREE.Mesh(
+    planeGeo,
+    new THREE.MeshBasicMaterial({ map: orgTex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, color: '#ffffff' })
+  );
+  orgMesh.position.copy(B2T([0.05, 1.18, 0.0]));
+  orgMesh.scale.set(CARD.W * k, CARD.H * k, 1);
+  scene.add(orgMesh);
+
+  const camera = new THREE.PerspectiveCamera(2 * Math.atan(18 / 28) * 180 / Math.PI, W / H, 0.05, 220);
+  state = { renderer, scene, camera, deskInfo, orgMesh, orgPos: B2T([0.05, 1.18, 0.0]), orgSvgBase };
+  return { ok: true };
+};
+
+function easeInOutCubic(x) {
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+// Render exact frame at normalized progress t in [0..1] (0.00s..1.10s @ 30fps)
+window.renderS01At = async (t) => {
+  const { renderer, scene, camera, deskInfo, orgMesh, orgPos } = state;
+  const h = deskInfo.s01Handles;
+
+  // Brief establishing hold (0.00..0.28) catching wine bottle FG + doc + Organizer -> smooth punchy push-in (0.28..0.92) -> crisp live settle hold (0.92..1.00)
+  const pMove = t <= 0.24 ? 0 : t >= 0.90 ? 1 : easeInOutCubic((t - 0.24) / 0.66);
+
+  // Subtle living camera micro-drift so holds NEVER freeze like a slideshow!
+  const driftX = Math.sin(t * Math.PI * 2.0) * 0.009 * (1 - pMove * 0.65);
+  const driftY = Math.cos(t * Math.PI * 1.5) * 0.006 * (1 - pMove * 0.65);
+
+  const pos0 = [-0.14, -2.28, 1.82], aim0 = [-0.02, 0.24, 1.15], fov0 = 2 * Math.atan(18 / 24) * 180 / Math.PI;
+  const pos1 = [0.09, -0.18, 2.16], aim1 = [0.10, 0.14, 0.895], fov1 = 2 * Math.atan(18 / 30) * 180 / Math.PI;
+
+  const camB = [
+    pos0[0] + (pos1[0] - pos0[0]) * pMove + driftX,
+    pos0[1] + (pos1[1] - pos0[1]) * pMove,
+    pos0[2] + (pos1[2] - pos0[2]) * pMove + driftY,
+  ];
+  const aimB = [
+    aim0[0] + (aim1[0] - aim0[0]) * pMove + driftX * 0.35,
+    aim0[1] + (aim1[1] - aim0[1]) * pMove,
+    aim0[2] + (aim1[2] - aim0[2]) * pMove,
+  ];
+  camera.fov = fov0 + (fov1 - fov0) * pMove;
+  camera.updateProjectionMatrix();
+  camera.position.copy(B2T(camB));
+  camera.lookAt(B2T(aimB));
+  camera.updateMatrixWorld(true);
+
+  // Keep Organizer facing gently & breathing subtly during establishing frames
+  orgMesh.rotation.y = Math.atan2(camera.position.x - orgPos.x, camera.position.z - orgPos.z);
+  const breathe = 1.0 + Math.sin(t * Math.PI * 2.2) * 0.008;
+  orgMesh.scale.y = Math.abs(orgMesh.scale.x) * (CARD.H / CARD.W) * breathe;
+
+  // Live animated dust motes floating inside upper lamp/window beam (never overlapping document text!)
+  const mp = h.dustMotes.geometry.attributes.position;
+  for (let i = 0; i < h.mPhase.length; i++) {
+    const ph = h.mPhase[i];
+    mp.setXYZ(
+      i,
+      h.mBase[i * 3] + Math.sin(t * 2.2 + ph) * 0.032,
+      h.mBase[i * 3 + 1] + (t * 0.06 + Math.sin(t * 1.4 + ph * 0.7) * 0.018),
+      h.mBase[i * 3 + 2] + Math.cos(t * 1.9 + ph) * 0.022
+    );
+  }
+  mp.needsUpdate = true;
+
+  // Gentle banker's lamp warmth shimmer & paper sheen shift during travel
+  deskInfo.lampPt.intensity = 1.35 + Math.sin(t * 6.5) * 0.04 + pMove * 0.25;
+  h.docMat.roughness = 0.84 - pMove * 0.06;
+
+  renderer.render(scene, camera);
+  return { pMove, camB, aimB };
+};
+
+window.__s01Ready = true;
+</script>
+</body>
+</html>

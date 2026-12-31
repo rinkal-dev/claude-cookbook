@@ -1,0 +1,371 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Gate 1 v4 — S01 v4 Opposite-Side Glide & Tripod Live Signing</title>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #14100f; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script type="module">
+import * as THREE from '/kit/vendor/three.module.js';
+import { applyPolyHavenHDRI } from '/ep/sets_v3/pbr_assets.js';
+import { build as buildDesk } from '/ep/sets_v4/desk_v4.js';
+import { buildTripodPenHandSVG, TRIPOD_PEN_META } from '/ep/cast/fingered_hands.mjs';
+
+const B2T = p => new THREE.Vector3(p[0], p[2], -p[1]);
+
+let svgSeq = 0;
+function scopeSvgIds(svg, pfx) {
+  const ids = new Set([...svg.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+  if (!ids.size) return svg;
+  let out = svg;
+  for (const id of ids) {
+    const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out
+      .replace(new RegExp(`\\bid="${esc}"`, 'g'), `id="${pfx}${id}"`)
+      .replace(new RegExp(`url\\(#${esc}\\)`, 'g'), `url(#${pfx}${id})`)
+      .replace(new RegExp(`href="#${esc}"`, 'g'), `href="#${pfx}${id}"`);
+  }
+  return out;
+}
+
+function svgToCanvasTexture(svg, width, height) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = width; c.height = height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(url);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      resolve(tex);
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+}
+
+// Empty SIGN HERE approval doc — ZERO Organizer/runner names, sharp 1904 committee comedy, wine ring & ink smudge
+function buildEmptyApprovalDocSVG() {
+  const raw = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1140" width="900" height="1140">
+    <defs>
+      <linearGradient id="paperBase" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f7efdc"/>
+        <stop offset="0.54" stop-color="#f0e3c6"/>
+        <stop offset="1" stop-color="#dfcba2"/>
+      </linearGradient>
+      <radialGradient id="edgeAge" cx="0.5" cy="0.48" r="0.68">
+        <stop offset="0.70" stop-color="#f4e9d0" stop-opacity="0"/>
+        <stop offset="1" stop-color="#9c7c48" stop-opacity="0.42"/>
+      </radialGradient>
+      <radialGradient id="wineEdge" cx="0.06" cy="0.80" r="0.26">
+        <stop offset="0" stop-color="#62101a" stop-opacity="0.46"/>
+        <stop offset="0.56" stop-color="#7c1c28" stop-opacity="0.24"/>
+        <stop offset="1" stop-color="#7c1c28" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    <rect x="0" y="0" width="900" height="1140" fill="url(#paperBase)"/>
+    <rect x="0" y="0" width="900" height="1140" fill="url(#edgeAge)"/>
+    <rect x="34" y="34" width="832" height="1072" fill="none" stroke="#36261a" stroke-width="4.5"/>
+    <rect x="44" y="44" width="812" height="1052" fill="none" stroke="#6c5338" stroke-width="1.8"/>
+
+    <!-- Glossy-look wine ring stain + tiny stray ink smudge near lower-left -->
+    <circle cx="48" cy="910" r="130" fill="url(#wineEdge)"/>
+    <circle cx="52" cy="910" r="94" fill="none" stroke="#66121d" stroke-width="8" stroke-opacity="0.34"/>
+    <circle cx="122" cy="956" r="26" fill="#6a141f" fill-opacity="0.18"/>
+    <ellipse cx="182" cy="970" rx="22" ry="10" fill="#18204c" fill-opacity="0.22" transform="rotate(-14 182 970)"/>
+
+    <!-- Crooked rushed red-ink COMMITTEE SEAL -->
+    <g transform="translate(744,126) rotate(-11)">
+      <circle cx="0" cy="0" r="68" fill="none" stroke="#922620" stroke-width="5.5" stroke-opacity="0.80"/>
+      <circle cx="0" cy="0" r="56" fill="none" stroke="#922620" stroke-width="2.2" stroke-dasharray="6 4" stroke-opacity="0.72"/>
+      <text x="0" y="-12" font-family="Georgia, serif" font-size="16" font-weight="bold" fill="#922620" fill-opacity="0.84" text-anchor="middle">COMMITTEE</text>
+      <text x="0" y="14" font-family="Georgia, serif" font-size="25" font-weight="bold" fill="#922620" fill-opacity="0.90" text-anchor="middle">RUSHED</text>
+      <text x="0" y="36" font-family="Courier New, monospace" font-size="13" font-weight="bold" fill="#922620" fill-opacity="0.82" text-anchor="middle">STAMP OFF</text>
+    </g>
+
+    <text x="392" y="128" font-family="Georgia, serif" font-size="40" font-weight="bold" letter-spacing="1.6" fill="#211712" text-anchor="middle">1904 OLYMPIC</text>
+    <text x="392" y="176" font-family="Georgia, serif" font-size="44" font-weight="bold" letter-spacing="2.6" fill="#211712" text-anchor="middle">MARATHON</text>
+    <line x1="76" y1="202" x2="824" y2="202" stroke="#36261a" stroke-width="2.8"/>
+    <text x="450" y="252" font-family="Georgia, serif" font-size="34" font-weight="bold" letter-spacing="3.2" fill="#82221e" text-anchor="middle">OFFICIAL COURSE APPROVAL</text>
+    <text x="450" y="294" font-family="Courier New, monospace" font-size="21" font-weight="bold" fill="#322419" text-anchor="middle">St. Louis, Aug 30, 1904  ·  Dept. of &quot;Fine Enough&quot;</text>
+    <line x1="126" y1="316" x2="774" y2="316" stroke="#6c5338" stroke-width="1.6"/>
+
+    <rect x="82" y="360" width="40" height="40" fill="#faf3e3" stroke="#261b14" stroke-width="3.2"/>
+    <path d="M84,380 L100,404 L132,346" fill="none" stroke="#182052" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="142" y="388" font-family="Georgia, serif" font-size="26" font-weight="bold" fill="#1d140f">Course: ~24.8 mi dirt roads</text>
+    <text x="142" y="421" font-family="Courier New, monospace" font-size="20" font-weight="bold" fill="#2e2218">(7 steep hills, live traffic &amp; choking dust)</text>
+
+    <rect x="82" y="464" width="40" height="40" fill="#faf3e3" stroke="#261b14" stroke-width="3.2"/>
+    <path d="M86,480 L99,506 L128,452" fill="none" stroke="#182052" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="142" y="492" font-family="Georgia, serif" font-size="26" font-weight="bold" fill="#1d140f">Stray &amp; wild dogs: Permitted</text>
+    <text x="142" y="523" font-family="Courier New, monospace" font-size="19.5" font-weight="bold" fill="#2e2218">(runners can just dodge them)</text>
+
+    <rect x="82" y="566" width="40" height="40" fill="#faf3e3" stroke="#261b14" stroke-width="3.2"/>
+    <path d="M80,584 L100,610 L134,552" fill="none" stroke="#182052" stroke-width="7.0" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="142" y="594" font-family="Georgia, serif" font-size="26" font-weight="bold" fill="#1d140f">Water stations: ONE well only</text>
+    <text x="142" y="625" font-family="Courier New, monospace" font-size="20" font-weight="bold" fill="#82221e">(zero water until ~Mile 12!)</text>
+
+    <rect x="82" y="668" width="40" height="40" fill="#faf3e3" stroke="#261b14" stroke-width="3.2"/>
+    <path d="M85,688 L101,710 L130,656" fill="none" stroke="#182052" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="142" y="696" font-family="Georgia, serif" font-size="26" font-weight="bold" fill="#1d140f">Dust / medical review: Skipped</text>
+    <text x="142" y="727" font-family="Courier New, monospace" font-size="20" font-weight="bold" fill="#2e2218">(official verdict: &quot;looks fine&quot;)</text>
+
+    <rect x="82" y="772" width="40" height="40" fill="#faf3e3" stroke="#261b14" stroke-width="3.2"/>
+    <path d="M83,792 L99,814 L132,756 M88,782 L102,806 L138,750" fill="none" stroke="#82221e" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="142" y="800" font-family="Georgia, serif" font-size="28" font-weight="bold" fill="#82221e">Status: SIGN &amp; SHIP IT</text>
+
+    <line x1="78" y1="848" x2="822" y2="848" stroke="#4a3828" stroke-width="2.2" stroke-dasharray="9 6"/>
+    <path d="M168,864 C196,876 218,892 224,904 M210,898 L226,906 L224,888" fill="none" stroke="#922620" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <text x="86" y="948" font-family="Georgia, serif" font-size="40" font-weight="bold" letter-spacing="1.6" fill="#1c120d">SIGN HERE:</text>
+    <line x1="342" y1="956" x2="812" y2="956" stroke="#1c120d" stroke-width="4.5"/>
+
+    <text x="572" y="1044" font-family="Courier New, monospace" font-size="16" font-weight="bold" fill="#5e4d3c" text-anchor="middle">Official Committee Approval  ·  Do Not Spill Wine</text>
+  </svg>`;
+  return scopeSvgIds(raw, `docv4_${++svgSeq}_`);
+}
+
+const SIG_CTRL = [
+  [298, 932], [322, 876], [344, 868], [352, 944], [356, 976],
+  [392, 892], [420, 882], [434, 926], [428, 968], [462, 956],
+  [498, 920], [522, 884], [542, 916], [552, 976], [592, 958],
+  [628, 916], [656, 892], [684, 938], [714, 984], [752, 926],
+  [790, 946], [826, 982], [858, 952],
+];
+const SIG_LINE = [[316, 982], [442, 962], [588, 974], [716, 968], [842, 992]];
+
+function sampleSmoothPath(pts, samplesPerSeg = 10) {
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    for (let s = 0; s < samplesPerSeg; s++) {
+      const t = s / samplesPerSeg, t2 = t * t, t3 = t2 * t;
+      out.push([
+        0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+        0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
+      ]);
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+const SIG_PTS = sampleSmoothPath(SIG_CTRL, 10);
+const UND_PTS = sampleSmoothPath(SIG_LINE, 10);
+
+function drawLiveSigCanvas(ctx, drawFrac) {
+  ctx.clearRect(0, 0, 900, 1140);
+  if (drawFrac <= 0.001) return SIG_PTS[0];
+  const mainFrac = Math.min(1, drawFrac / 0.78);
+  const undFrac = drawFrac > 0.78 ? Math.min(1, (drawFrac - 0.78) / 0.22) : 0;
+
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const nMain = Math.max(2, Math.floor(mainFrac * (SIG_PTS.length - 1)) + 1);
+  ctx.strokeStyle = 'rgba(20,28,74,0.95)'; ctx.lineWidth = 11.5;
+  ctx.beginPath(); ctx.moveTo(SIG_PTS[0][0], SIG_PTS[0][1]);
+  for (let i = 1; i < nMain; i++) ctx.lineTo(SIG_PTS[i][0], SIG_PTS[i][1]);
+  ctx.stroke();
+
+  let nib = SIG_PTS[nMain - 1];
+  if (undFrac > 0.01) {
+    const nUnd = Math.max(2, Math.floor(undFrac * (UND_PTS.length - 1)) + 1);
+    ctx.strokeStyle = 'rgba(20,28,74,0.90)'; ctx.lineWidth = 5.6;
+    ctx.beginPath(); ctx.moveTo(UND_PTS[0][0], UND_PTS[0][1]);
+    for (let i = 1; i < nUnd; i++) ctx.lineTo(UND_PTS[i][0], UND_PTS[i][1]);
+    ctx.stroke();
+    nib = UND_PTS[nUnd - 1];
+  }
+  if (drawFrac > 0.14) {
+    const bOp = Math.min(1, (drawFrac - 0.14) / 0.12);
+    ctx.fillStyle = `rgba(18,24,68,${0.90 * bOp})`;
+    ctx.beginPath(); ctx.arc(234, 972, 9.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(258, 984, 4.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(212, 954, 3.6, 0, Math.PI * 2); ctx.fill();
+  }
+  if (drawFrac > 0.56) {
+    ctx.fillStyle = 'rgba(20,28,74,0.84)';
+    ctx.beginPath(); ctx.arc(592, 1004, 5.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  return nib;
+}
+
+let state = null;
+const W = 720, H = 1280;
+
+window.initS01V4 = async () => {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.98;
+  renderer.setSize(W, H, false);
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  await applyPolyHavenHDRI(THREE, renderer, scene, '/ep/assets/look_light/hdris/lonely_road_afternoon_puresky_1k.hdr', 0.36);
+
+  const docTex = await svgToCanvasTexture(buildEmptyApprovalDocSVG(), 1200, 1520);
+  const sigCanvas = document.createElement('canvas'); sigCanvas.width = 900; sigCanvas.height = 1140;
+  const sigCtx = sigCanvas.getContext('2d');
+  const sigTex = new THREE.CanvasTexture(sigCanvas);
+  sigTex.colorSpace = THREE.SRGBColorSpace; sigTex.anisotropy = 4;
+
+  // ZERO Organizer face/head/hat, ZERO window/room backdrop! Pure desk-level world!
+  const deskInfo = await buildDesk(THREE, scene, 's01_approval_v4', { docTex, sigTex });
+  renderer.shadowMap.needsUpdate = true;
+
+  // Natural Tripod Writing Grip forearm + hand + 1904 rosewood dip pen!
+  const penSvg = scopeSvgIds(buildTripodPenHandSVG(), `tripod_${++svgSeq}_`);
+  const penTex = await svgToCanvasTexture(penSvg, 960, 960);
+  const handW = 0.98, handH = 0.98 * (TRIPOD_PEN_META.height / TRIPOD_PEN_META.width);
+  const handGeo = new THREE.PlaneGeometry(handW, handH);
+  handGeo.translate((0.5 - TRIPOD_PEN_META.nibU) * handW, (TRIPOD_PEN_META.nibV - 0.5) * handH, 0);
+  const penHandMesh = new THREE.Mesh(
+    handGeo,
+    new THREE.MeshBasicMaterial({ map: penTex, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, depthTest: false, depthWrite: false })
+  );
+  penHandMesh.renderOrder = 25;
+  scene.add(penHandMesh);
+
+  // Soft contact shadow directly under pen nib/hand
+  const sc = document.createElement('canvas'); sc.width = sc.height = 128;
+  const sg = sc.getContext('2d');
+  const sgr = sg.createRadialGradient(64, 64, 4, 64, 64, 58);
+  sgr.addColorStop(0.0, 'rgba(20,14,18,0.68)');
+  sgr.addColorStop(0.55, 'rgba(20,14,18,0.24)');
+  sgr.addColorStop(1.0, 'rgba(20,14,18,0.0)');
+  sg.fillStyle = sgr; sg.fillRect(0, 0, 128, 128);
+  const nibAO = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.18, 0.14),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, opacity: 0.52, depthWrite: false })
+  );
+  nibAO.rotation.x = -Math.PI / 2;
+  scene.add(nibAO);
+
+  const camera = new THREE.PerspectiveCamera(2 * Math.atan(18 / 30) * 180 / Math.PI, W / H, 0.05, 40);
+  state = { renderer, scene, camera, deskInfo, sigCtx, sigTex, penHandMesh, nibAO };
+  return { ok: true };
+};
+
+function easeInOutCubic(x) {
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+// Smooth quadratic Bezier camera glide:
+//   p0 (t=0): OPPOSITE right desk-edge entry — ZERO kerosene lamp visible! Sees desk edge, inkwell, EMPTY paper corner, wine bottle ahead!
+//   pc (t~0.4): Arcing sweep catching wine bottle meniscus & passing warm glimpse of clear brass kerosene lamp!
+//   p1 (t=1): Flatter, squarer elevated view framing ENTIRE document, all 5 boxes, crooked seal & finished wet-ink signature!
+function bezier3(p0, pc, p1, s) {
+  const u = 1 - s;
+  return [
+    u * u * p0[0] + 2 * u * s * pc[0] + s * s * p1[0],
+    u * u * p0[1] + 2 * u * s * pc[1] + s * s * p1[1],
+    u * u * p0[2] + 2 * u * s * pc[2] + s * s * p1[2],
+  ];
+}
+
+// 120 frames = 4.00s @ 30fps:
+//   0.00-0.14 (0.0-0.56s): Right desk-edge entry (no lamp, empty SIGN HERE)
+//   0.14-0.66 (0.56-2.64s): Continuous graceful glide sweeping past bottle & lamp glow into square doc frame
+//   0.46-0.83 (1.84-3.32s): Tripod-grip hand enters & scribbles LIVE across & past SIGN HERE
+//   0.83-1.00 (3.32-4.00s): Pen lifts clear; clean wet-ink reading hold!
+window.renderS01V4At = async (t) => {
+  const { renderer, scene, camera, deskInfo, sigCtx, sigTex, penHandMesh, nibAO } = state;
+  const h = deskInfo.s01Handles;
+
+  const drawFrac = t <= 0.46 ? 0.0 : t >= 0.83 ? 1.0 : (t - 0.46) / 0.37;
+  const armEnter = t <= 0.38 ? 0.0 : t >= 0.46 ? 1.0 : easeInOutCubic((t - 0.38) / 0.08);
+  const armExit = t <= 0.83 ? 0.0 : easeInOutCubic(Math.min(1, (t - 0.83) / 0.14));
+  const liftAmt = t < 0.46
+    ? 0.055 * (1 - armEnter) + 0.012
+    : t > 0.83
+    ? armExit * 0.10 + 0.002
+    : 0.002;
+
+  const nibSvg = drawLiveSigCanvas(sigCtx, drawFrac);
+  sigTex.needsUpdate = true;
+
+  const sGlide = easeInOutCubic(Math.min(1, t / 0.86));
+  const driftX = Math.sin(t * Math.PI * 2.0) * 0.008;
+  const driftY = Math.cos(t * Math.PI * 1.5) * 0.006;
+
+  const pos0 = [0.88, -0.82, 1.28], posC = [-0.46, -1.68, 1.62], pos1 = [-0.04, -0.44, 2.38];
+  const aim0 = [0.58, 0.02, 0.90], aimC = [-0.24, 0.14, 1.00], aim1 = [-0.02, 0.04, 0.89];
+  const fov0 = 2 * Math.atan(18 / 32) * 180 / Math.PI;
+  const fov1 = 2 * Math.atan(18 / 26) * 180 / Math.PI;
+
+  const camB = bezier3(pos0, posC, pos1, sGlide);
+  const aimB = bezier3(aim0, aimC, aim1, sGlide);
+  camB[0] += driftX; camB[2] += driftY;
+  aimB[0] += driftX * 0.25;
+
+  camera.fov = fov0 + (fov1 - fov0) * sGlide;
+  camera.updateProjectionMatrix();
+  camera.position.copy(B2T(camB));
+  camera.lookAt(B2T(aimB));
+  camera.updateMatrixWorld(true);
+
+  const enterOffX = (1 - armEnter) * 280;
+  const enterOffY = (1 - armEnter) * 200;
+  const exitOffX = armExit * 290;
+  const exitOffY = armExit * 220;
+
+  penHandMesh.visible = t > 0.38 && armExit < 0.98;
+  nibAO.visible = penHandMesh.visible;
+  if (penHandMesh.visible) {
+    const nibWorld = h.evalDocSurfaceWorld(nibSvg[0] + enterOffX + exitOffX, nibSvg[1] + enterOffY + exitOffY, liftAmt);
+    penHandMesh.position.copy(nibWorld);
+    penHandMesh.lookAt(camera.position);
+    penHandMesh.rotation.z += (drawFrac > 0 && drawFrac < 1 ? Math.sin(t * 68) * 0.048 : -0.02);
+    const shWorld = h.evalDocSurfaceWorld(nibSvg[0] + enterOffX + exitOffX + 16, nibSvg[1] + enterOffY + exitOffY + 12, 0.005);
+    nibAO.position.copy(shWorld);
+    nibAO.material.opacity = Math.max(0.10, 0.52 - liftAmt * 2.6) * armEnter * (1 - armExit);
+  }
+
+  // Subtle floating dust motes confined to lamp air cone
+  const mp = h.dustMotes.geometry.attributes.position;
+  for (let i = 0; i < h.mPhase.length; i++) {
+    const ph = h.mPhase[i];
+    mp.setXYZ(
+      i,
+      -0.84 + (h.mBase[i * 3] + 0.35) * 0.42 + Math.sin(t * 3.2 + ph) * 0.028,
+      h.mBase[i * 3 + 1] + (t * 0.12 + Math.sin(t * 2.1 + ph * 0.7) * 0.016),
+      -0.52 + h.mBase[i * 3 + 2] * 0.48 + Math.cos(t * 2.6 + ph) * 0.020
+    );
+  }
+  mp.needsUpdate = true;
+
+  // Flickering 1904 kerosene lamp flame
+  const flick = Math.sin(t * 44.0) * 0.14 + Math.sin(t * 78.0 + 1.2) * 0.09;
+  deskInfo.lampPt.intensity = 2.15 + flick;
+  if (deskInfo.oilLampHandles) {
+    const { flameG, flHalo } = deskInfo.oilLampHandles;
+    flameG.scale.set(1.0 - flick * 0.14, 1.0 + flick * 0.38, 1.0 - flick * 0.14);
+    flameG.rotation.z = flick * 0.22;
+    flHalo.scale.set(0.24 + flick * 0.04, 0.24 + flick * 0.06, 1);
+  }
+
+  renderer.render(scene, camera);
+  return { drawFrac, sGlide, armExit };
+};
+
+window.__s01v4Ready = true;
+</script>
+</body>
+</html>

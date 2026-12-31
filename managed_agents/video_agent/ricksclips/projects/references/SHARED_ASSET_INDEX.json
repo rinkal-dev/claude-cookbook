@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "Canonical zero-duplication asset index for all episodes. Reference paths directly instead of copying packs into new episodes.",
+  "migration_note": "Current v1 CC0 packs physically reside inside projects/1904-marathon/assets/look_light/ so existing sets_v3/ imports remain unbroken. For Episode 2+, either reference these canonical paths read-only OR perform a one-time move to projects/references/assets/look_light/ and update this index once.",
+  "shared_reference_pool": {
+    "root": "projects/references",
+    "hit_videos_dir": "projects/references/refs/Hit",
+    "flop_videos_dir": "projects/references/refs/flop",
+    "contact_sheets_dir": "projects/references/sheets",
+    "metrics_json": "projects/references/ref_metrics.json",
+    "playbook": "projects/references/MASTER_STYLE_PLAYBOOK.md",
+    "global_look_preset": "projects/references/GLOBAL_LOOK_PRESET.json",
+    "locomotion_spec": "projects/references/LOCOMOTION_SPEC.md",
+    "face_study_ref_crop": "projects/1904-marathon/char_face_test_v1/ref_crops/ref_faces_hits_vs_flops.png"
+  },
+  "cc0_polyhaven_pool": {
+    "license": "CC0 1.0 Universal (Poly Haven public API)",
+    "physical_root": "projects/1904-marathon/assets/look_light",
+    "hdris": {
+      "afternoon_puresky": {
+        "path": "projects/1904-marathon/assets/look_light/hdris/lonely_road_afternoon_puresky_1k.hdr",
+        "size_bytes": 1198770,
+        "recommended_intensity_cap": 0.45,
+        "mood": "warm clear afternoon outdoor"
+      }
+    },
+    "textures_1k": {
+      "gravelly_sand": {
+        "role": "dirt_road",
+        "dir": "projects/1904-marathon/assets/look_light/textures/dirt_road__gravelly_sand",
+        "maps": ["gravelly_sand_diffuse_1k.jpg", "gravelly_sand_rough_1k.jpg", "gravelly_sand_nor_gl_1k.jpg"]
+      },
+      "weathered_brown_planks": {
+        "role": "wood_planks_crates_desk_bleachers",
+        "dir": "projects/1904-marathon/assets/look_light/textures/wood_planks__weathered_brown_planks",
+        "maps": ["weathered_brown_planks_diffuse_1k.jpg", "weathered_brown_planks_rough_1k.jpg", "weathered_brown_planks_nor_gl_1k.jpg"]
+      },
+      "mixed_brick_wall": {
+        "role": "brick_pavilion_walls",
+        "dir": "projects/1904-marathon/assets/look_light/textures/brick_wall__mixed_brick_wall",
+        "maps": ["mixed_brick_wall_diffuse_1k.jpg", "mixed_brick_wall_rough_1k.jpg", "mixed_brick_wall_nor_gl_1k.jpg"]
+      },
+      "rock_wall_13": {
+        "role": "stone_cobble_well_masonry",
+        "dir": "projects/1904-marathon/assets/look_light/textures/stone_cobble__rock_wall_13",
+        "maps": ["rock_wall_13_diffuse_1k.jpg", "rock_wall_13_rough_1k.jpg", "rock_wall_13_nor_gl_1k.jpg"]
+      },
+      "bark_brown_02": {
+        "role": "tree_bark",
+        "dir": "projects/1904-marathon/assets/look_light/textures/tree_bark__bark_brown_02",
+        "maps": ["bark_brown_02_diffuse_1k.jpg", "bark_brown_02_rough_1k.jpg", "bark_brown_02_nor_gl_1k.jpg"]
+      },
+      "leafy_grass": {
+        "role": "grass_meadow_shoulders_orchard",
+        "dir": "projects/1904-marathon/assets/look_light/textures/grass_meadow__leafy_grass",
+        "maps": ["leafy_grass_diffuse_1k.jpg", "leafy_grass_rough_1k.jpg", "leafy_grass_nor_gl_1k.jpg"]
+      },
+      "metal_plate": {
+        "role": "brushed_brass_iron_painted_metal",
+        "dir": "projects/1904-marathon/assets/look_light/textures/metal_brass__metal_plate",
+        "maps": ["metal_plate_diffuse_1k.jpg", "metal_plate_rough_1k.jpg", "metal_plate_nor_gl_1k.jpg", "metal_plate_metal_1k.jpg"]
+      }
+    },
+    "models": {
+      "wooden_crate_01": {
+        "role": "optional_wooden_crate_gltf",
+        "dir": "projects/1904-marathon/assets/look_light/models/wooden_crate_01",
+        "gltf": "wooden_crate_01_1k.gltf",
+        "bin": "wooden_crate_01.bin",
+        "textures": ["textures/wooden_crate_01_diff_1k.jpg", "textures/wooden_crate_01_nor_gl_1k.jpg", "textures/wooden_crate_01_arm_1k.jpg"],
+        "status": "staged_ready_for_blender_or_gltf_loader"
+      }
+    }
+  },
+  "read_only_skill_engines": {
+    "vector2d_characters": "RicksClips_V1.1_1_skill/RicksClips_Skill_V1.1/templates/vector2d_characters/code",
+    "threejs_film_kit": "RicksClips_V1.1_1_skill/RicksClips_Skill_V1.1/templates/threejs_film",
+    "motion_styles_lib": "RicksClips_V1.1_1_skill/RicksClips_Skill_V1.1/templates/motion_styles"
+  }
+}

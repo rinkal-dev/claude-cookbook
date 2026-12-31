@@ -1,0 +1,419 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>S01b — Water Well Rope Pull (02.733-03.967s / 37f)</title>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #1e1a16; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script type="module">
+import * as THREE from '/kit/vendor/three.module.js';
+import { initPuppets, svgFor, metrics, poseHands, CARD } from '/kit/puppets.mjs';
+import * as char2d from '/puppets/char2d.mjs';
+import * as memes from '/puppets/memes.mjs';
+import * as memes2 from '/puppets/memes2.mjs';
+import * as memes3 from '/puppets/memes3.mjs';
+import * as bodies from '/puppets/bodies.mjs';
+import * as cast from '/puppets/cast.mjs';
+import * as castkit from '/puppets/castkit.mjs';
+import * as grips from '/puppets/grips.mjs';
+import * as headWear from '/puppets/head_wear.mjs';
+import * as outfitLib from '/puppets/outfit_lib.mjs';
+import * as marathonSheet from '/puppets/sheets/marathon.mjs';
+import { build as buildWell1904 } from '/ep/sets_v4/well_1904_v1.js';
+import { fingeredHandGroup } from '/ep/cast/fingered_hands.mjs';
+
+const { INK, brush } = char2d;
+const { P, L, ell, drop, f1 } = memes;
+
+const brow = (x0, y0, qx, qy, x1, y1, w = 6.8) => brush(x0, y0, qx, qy, x1, y1, w, { bias: 0.44, tip: 0.30 });
+const teethBox = (cx, y, hw, hh) => {
+  const x0 = cx - hw, x1 = cx + hw, y0 = y - hh, y1 = y + hh;
+  let o = P(`M${f1(x0)},${f1(y0)} Q${f1(cx)},${f1(y0 - 3)} ${f1(x1)},${f1(y0)} L${f1(x1)},${f1(y1)} Q${f1(cx)},${f1(y1 + 3)} ${f1(x0)},${f1(y1)} Z`, '#ffffff', INK, 4.4);
+  o += L(`M${f1(x0)},${f1(y)} L${f1(x1)},${f1(y)}`, 2.2);
+  for (let k = 1; k < 4; k++) { const x = x0 + (x1 - x0) * (k / 4); o += L(`M${f1(x)},${f1(y0 + 1)} L${f1(x)},${f1(y1 - 1)}`, 2.2); }
+  return o;
+};
+
+// Focused effort / straining expressions synced to the 3 audio RMS pull peaks!
+const WELL_FACES = {
+  well_grip_focus: (cx, hy) => {
+    const o = [];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 31, ey = hy - 12;
+      o.push(ell(ex + 5.5, ey - 2.5, 7.6, 9.6, INK));
+      o.push(ell(ex + 3.5, ey - 5.2, 2.2, 2.4, '#f5eee0'));
+      o.push(brow(ex - s * 15, ey - 20, ex, ey - 20, ex + s * 15, ey - 14, 6.8));
+    }
+    o.push(ell(cx + 2, hy + 42, 9, 7, INK));
+    return { over: o, rot: 2 };
+  },
+  well_pull_strain: (cx, hy) => {
+    const o = [];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 31, ey = hy - 12;
+      o.push(brush(ex - 13, ey + 2, ex, ey - 4, ex + 13, ey + 3, 6.4, { tip: 0.44 }));
+      o.push(brow(ex - s * 16, ey - 20, ex, ey - 16, ex + s * 16, ey - 9, 7.6));
+    }
+    o.push(teethBox(cx + 1, hy + 40, 21, 10.5));
+    o.push(drop(cx - 76, hy - 34, 9.5, '#86ccf2'));
+    return { over: o, rot: -5 };
+  },
+  well_max_heave: (cx, hy) => {
+    const o = [];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 31, ey = hy - 11;
+      o.push(L(`M${f1(ex - 13)},${f1(ey - 6)} L${f1(ex + 5 * s)},${f1(ey + 1)} L${f1(ex - 13)},${f1(ey + 8)}`, 6.2));
+      o.push(brow(ex - s * 17, ey - 21, ex, ey - 15, ex + s * 17, ey - 7, 8.2));
+    }
+    o.push(teethBox(cx + 2, hy + 40, 24, 12.0));
+    o.push(drop(cx - 78, hy - 36, 11.5, '#86ccf2'), drop(cx + 76, hy - 22, 8.5, '#86ccf2'));
+    return { over: o, rot: -8 };
+  },
+  well_hold_breath: (cx, hy) => {
+    const o = [];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 31, ey = hy - 12;
+      o.push(ell(ex + 5.0, ey - 2.0, 7.2, 9.0, INK));
+      o.push(brow(ex - s * 15, ey - 20, ex, ey - 21, ex + s * 15, ey - 16, 6.6));
+    }
+    o.push(ell(cx + 2, hy + 43, 10, 9.5, INK), ell(cx + 2, hy + 47, 5, 3, '#cc566a'));
+    o.push(drop(cx - 74, hy - 32, 9.0, '#86ccf2'));
+    return { over: o, rot: -2 };
+  },
+};
+
+const { O, SKIN } = outfitLib;
+O('well_runner_9', '1904 Runner #9', 'Sport', 'm', ['#3b5678', '#e6dac0', '#e8dec6'], [
+  ['tank', SKIN], ['raceBib', '9', '#e8dec6'], ['sideStripes', 'b', 2], ['belt', 'b', 'none', 0.84],
+]);
+const baseCastMap = Object.fromEntries(marathonSheet.CAST.map(sp => [sp.name, sp]));
+const localSpecs = {
+  ...baseCastMap,
+  well_runner_9: headWear.wear({
+    form: 'standard', face: 'standard', views: true, sideFarArm: false, faceShadow: true,
+    name: 'well_runner_9', label: 'Runner #9', size: 'standard', outfit: 'well_runner_9',
+  }, 'sidePart', { col: '#4a3222' }),
+};
+
+const memesMerged = { ...memes, MEMES: { ...memes.MEMES, ...WELL_FACES } };
+// Suppress static baked arm strokes cleanly (`drawCharacter`, NOT `character`!) so live 3D inked arms attach with ZERO double-arm ghosts!
+let suppressSvgArms = false;
+const char2dHook = {
+  ...char2d,
+  drawCharacter: (S, opts) => char2d.drawCharacter(suppressSvgArms ? { ...S, arms: () => ({}) } : S, opts),
+};
+initPuppets({ char2d: char2dHook, memes: memesMerged, memes2, memes3, bodies, cast, castkit, castIndex: localSpecs, grips, motion: null });
+
+let svgSeq = 0;
+function scopeSvgIds(svg, pfx) {
+  const ids = new Set([...svg.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+  if (!ids.size) return svg;
+  let out = svg;
+  for (const id of ids) {
+    const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(`\\bid="${esc}"`, 'g'), `id="${pfx}${id}"`).replace(new RegExp(`url\\(#${esc}\\)`, 'g'), `url(#${pfx}${id})`).replace(new RegExp(`href="#${esc}"`, 'g'), `href="#${pfx}${id}"`);
+  }
+  return out;
+}
+function applyWarmSunlitSkin(svg) {
+  return svg.replace(
+    /<stop offset="0" stop-color="#ffffff"\/><stop offset="\.5" stop-color="#ffffff"\/><stop offset="1" stop-color="#ffffff"\/>/g,
+    `<stop offset="0" stop-color="#f8e8cc"/><stop offset=".52" stop-color="#e0be90"/><stop offset="1" stop-color="#b48a5c"/>`
+  );
+}
+function stripDefaultArms(svg) {
+  // Remove static default side/stand arm strokes so live articulated rope-gripping arms connect seamlessly!
+  return svg.replace(/<path[^>]*data-arm="[^"]*"[^>]*\/>/g, '');
+}
+function svgToTexture(svg, scale = 1.65) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = Math.round(CARD.W * scale); c.height = Math.round(CARD.H * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.anisotropy = 8;
+      resolve(tex);
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+}
+
+// Crisp inked 3D-oriented stick arm tube connecting exact runner shoulder -> gripping fingered hand on rope!
+function updateCylBetween(mesh, pA, pB, radius = 0.022) {
+  const dir = new THREE.Vector3().subVectors(pB, pA);
+  const len = Math.max(0.005, dir.length());
+  mesh.position.copy(pA).addScaledVector(dir, 0.5);
+  mesh.scale.set(radius, len, radius);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+}
+
+// Build a crisp 2D-inked gripping fingered hand texture (using cast/fingered_hands.mjs!)
+async function makeGrippingHandTex(flip = false) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 80 80" width="128" height="128">` +
+    `<g transform="${flip ? 'scale(-1,1)' : ''}">` +
+    fingeredHandGroup(-6, 0, -10, 1.05, 'grip', { ink: INK, inner: '#2c2733', hi: '#5a5262', flip }) +
+    `</g></svg>`;
+  const img = new Image();
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+  return new Promise((resolve, reject) => {
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      c.getContext('2d').drawImage(img, 0, 0, 128, 128);
+      URL.revokeObjectURL(url);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      resolve(t);
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+}
+
+function collectActiveAssetsAudit(scene) {
+  const counts = new Map();
+  const addSrc = (src, slot) => { if (!src) return; const k = `${slot}::${src}`; counts.set(k, (counts.get(k) || 0) + 1); };
+  if (scene.environment?.userData?.sourcePath) addSrc(scene.environment.userData.sourcePath, 'scene.environment');
+  scene.traverse(obj => {
+    if (!obj.isMesh || !obj.visible) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      if (!mat) continue;
+      for (const slot of ['map', 'roughnessMap', 'normalMap', 'metalnessMap']) {
+        const sp = mat[slot]?.userData?.sourcePath; if (sp) addSrc(sp, slot);
+      }
+    }
+  });
+  return [...counts.entries()].map(([k, meshes]) => { const [slot, path] = k.split('::'); return { slot, path, meshes }; })
+    .sort((a, b) => a.path.localeCompare(b.path) || a.slot.localeCompare(b.slot));
+}
+
+// Smooth piecewise keyframe curve synced EXACTLY to measured audio peaks in marathon_1904_master_v1.wav!
+// S01b span: global f082 (02.733s) -> f119 (03.967s) = 37 frames (clip local f00..f36)
+//   Peak 1 ("one"):   local f07-f08 (global f089-f090, RMS 6275)
+//   Peak 2 ("water"): local f14-f16 (global f096-f098, RMS 6973 MAX!)
+//   Peak 3 ("well,"): local f28-f30 (global f110-f112, RMS 5590)
+function interpKeys(frame, keys) {
+  if (frame <= keys[0][0]) return keys[0][1];
+  if (frame >= keys[keys.length - 1][0]) return keys[keys.length - 1][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const [f0, v0] = keys[i], [f1, v1] = keys[i + 1];
+    if (frame >= f0 && frame <= f1) {
+      const u = (frame - f0) / (f1 - f0);
+      const e = -(Math.cos(Math.PI * u) - 1) / 2;
+      return v0 + (v1 - v0) * e;
+    }
+  }
+  return keys[0][1];
+}
+
+// Bucket hoist height (m inside wellG: starts down inside rim 0.62 -> rises clear above rim 1.44!)
+const BUCKET_Y = [
+  [0, 0.56], [4, 0.58], [7, 0.86], [8, 0.90], [11, 0.84], [14, 1.18], [16, 1.24],
+  [21, 1.16], [28, 1.44], [30, 1.48], [36, 1.45],
+];
+// Body lean back angle (rad around Z: positive = lean LEFT away from well!)
+const LEAN_Z = [
+  [0, -0.05], [4, 0.02], [7, 0.24], [8, 0.26], [11, 0.06], [14, 0.34], [16, 0.36],
+  [21, 0.10], [28, 0.28], [30, 0.30], [36, 0.18],
+];
+// Rope tautness (0 = slight slack dip during re-grip, 1 = razor-taut straight pull!)
+const TAUTNESS = [
+  [0, 0.45], [4, 0.72], [7, 1.00], [8, 1.00], [11, 0.35], [14, 1.00], [16, 1.00],
+  [21, 0.42], [28, 1.00], [30, 1.00], [36, 0.78],
+];
+// Hand-over-hand rope slide position along pull line (0 = near well pulley, 1 = pulled back toward runner chest)
+const HAND_A_T = [
+  [0, 0.35], [4, 0.42], [7, 0.78], [8, 0.82], [11, 0.38], [14, 0.86], [16, 0.90],
+  [21, 0.48], [28, 0.84], [30, 0.88], [36, 0.80],
+];
+const HAND_B_T = [
+  [0, 0.62], [4, 0.68], [7, 0.94], [8, 0.98], [11, 0.62], [14, 0.96], [16, 0.98],
+  [21, 0.72], [28, 0.96], [30, 0.98], [36, 0.92],
+];
+
+let state = null;
+const W = 720, H = 1280;
+
+window.initS01b = async () => {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+  renderer.setSize(W, H, false);
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const well = await buildWell1904(THREE, scene, renderer);
+  renderer.shadowMap.needsUpdate = true;
+
+  // Measure exact shoulder sockets from puppets.mjs poseHands (before suppressing baked SVG arms!)
+  const entry = { puppet: 'cast:well_runner_9', height: 1.72 };
+  const m = metrics(entry); const k = entry.height / m.px;
+  const ph = poseHands(entry, { view: '34', dir: 1, pose: 'stand', face: 'well_grip_focus' });
+  const shLocalR = ph ? [(ph.sh.R[0] - CARD.CX) * k, (CARD.GY - ph.sh.R[1]) * k] : [0.16, 0.90];
+  const shLocalL = ph ? [(ph.sh.L[0] - CARD.CX) * k, (CARD.GY - ph.sh.L[1]) * k] : [-0.14, 0.90];
+
+  // Build 4 expressive SVG card textures with ZERO baked arms (live 3D inked arms grip the taut rope!)
+  suppressSvgArms = true;
+  const faceTex = {};
+  for (const fn of ['well_grip_focus', 'well_pull_strain', 'well_max_heave', 'well_hold_breath']) {
+    let svg = svgFor(entry, { view: '34', dir: 1, pose: 'stand', face: fn, mouth: 'closed', blink: false, lit: true });
+    svg = applyWarmSunlitSkin(svg);
+    svg = scopeSvgIds(svg, `s01b_${++svgSeq}_`);
+    faceTex[fn] = await svgToTexture(svg, 1.65);
+  }
+  suppressSvgArms = false;
+
+  const planeGeo = new THREE.PlaneGeometry(1, 1);
+  planeGeo.translate(0, 0.5 - (CARD.H - CARD.GY) / CARD.H, 0);
+  const runnerMat = new THREE.MeshBasicMaterial({ map: faceTex.well_grip_focus, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, color: '#faf0dc' });
+  const runnerMesh = new THREE.Mesh(planeGeo, runnerMat);
+  const runnerBasePos = new THREE.Vector3(-1.12, 0.0, 0.14);
+  runnerMesh.position.copy(runnerBasePos);
+  runnerMesh.scale.set(CARD.W * k, CARD.H * k, 1);
+  scene.add(runnerMesh);
+
+  // Ground contact AO + rightward sun shadow matching well
+  const aoC = document.createElement('canvas'); aoC.width = aoC.height = 128; const ag = aoC.getContext('2d');
+  const agr = ag.createRadialGradient(64, 64, 8, 64, 64, 62);
+  agr.addColorStop(0, 'rgba(18,12,8,0.94)'); agr.addColorStop(0.5, 'rgba(26,18,12,0.52)'); agr.addColorStop(1, 'rgba(26,18,12,0)');
+  ag.fillStyle = agr; ag.fillRect(0, 0, 128, 128);
+  const aoTex = new THREE.CanvasTexture(aoC);
+  const rAo = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.40), new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, opacity: 0.62, depthWrite: false }));
+  rAo.rotation.x = -Math.PI / 2; rAo.position.set(runnerBasePos.x, 0.014, runnerBasePos.z); scene.add(rAo);
+  const rSh = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1.95), new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, opacity: 0.28, depthWrite: false }));
+  rSh.rotation.order = 'YXZ'; rSh.rotation.set(-Math.PI / 2, -1.16, 0);
+  rSh.position.set(runnerBasePos.x + 0.72, 0.010, runnerBasePos.z - 0.30); scene.add(rSh);
+
+  // Live articulated inked pulling arms + gripping fingered hands (from cast/fingered_hands.mjs!)
+  const inkArmMat = new THREE.MeshBasicMaterial({ color: INK });
+  const armCylGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
+  const armA1 = new THREE.Mesh(armCylGeo, inkArmMat); scene.add(armA1);
+  const armA2 = new THREE.Mesh(armCylGeo, inkArmMat); scene.add(armA2);
+  const armB1 = new THREE.Mesh(armCylGeo, inkArmMat); scene.add(armB1);
+  const armB2 = new THREE.Mesh(armCylGeo, inkArmMat); scene.add(armB2);
+
+  const gripTex = await makeGrippingHandTex(false);
+  const handMat = new THREE.MeshBasicMaterial({ map: gripTex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, depthTest: false });
+  const handA = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), handMat); handA.renderOrder = 10; scene.add(handA);
+  const handB = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), handMat); handB.renderOrder = 11; scene.add(handB);
+
+  const camera = new THREE.PerspectiveCamera(2 * Math.atan(18 / 25) * 180 / Math.PI, W / H, 0.08, 220);
+  state = {
+    renderer, scene, camera, well, faceTex, runnerMesh, runnerMat, runnerBasePos,
+    armA1, armA2, armB1, armB2, handA, handB, shLocalR, shLocalL,
+  };
+  return {
+    ok: true,
+    shLocalR: shLocalR.map(v => Number(v.toFixed(3))),
+    shLocalL: shLocalL.map(v => Number(v.toFixed(3))),
+    envIntensity: scene.environmentIntensity,
+    activeAssets: collectActiveAssetsAudit(scene),
+  };
+};
+
+// Render strictly 37 frames (f082..f119 = 02.733-03.967s = 1.233333s @ 30fps!)
+window.renderS01bAt = (frameIdx) => {
+  const { renderer, scene, camera, well, faceTex, runnerMesh, runnerMat, runnerBasePos, armA1, armA2, armB1, armB2, handA, handB } = state;
+  const t = frameIdx / 36;
+  const timeS = frameIdx / 30;
+
+  // Pick expression synced strictly to measured vocal RMS peaks!
+  if ((frameIdx >= 13 && frameIdx <= 17)) runnerMat.map = faceTex.well_max_heave;
+  else if ((frameIdx >= 6 && frameIdx <= 9) || (frameIdx >= 27 && frameIdx <= 31)) runnerMat.map = faceTex.well_pull_strain;
+  else if (frameIdx >= 32) runnerMat.map = faceTex.well_hold_breath;
+  else runnerMat.map = faceTex.well_grip_focus;
+
+  const by = interpKeys(frameIdx, BUCKET_Y);
+  const leanZ = interpKeys(frameIdx, LEAN_Z);
+  const taut = interpKeys(frameIdx, TAUTNESS);
+  const hAT = interpKeys(frameIdx, HAND_A_T);
+  const hBT = interpKeys(frameIdx, HAND_B_T);
+
+  // Subtle pull micro-kick on Peak #2 ("water" f14-f16)!
+  const kick = (frameIdx === 15) ? 0.032 : (frameIdx === 16 ? -0.015 : (frameIdx === 8 ? 0.016 : 0));
+  const camP = -(Math.cos(Math.PI * t) - 1) / 2;
+  camera.position.set(-0.28 + camP * 0.24 + kick, 1.56 - camP * 0.06, 5.25 - camP * 0.42);
+  camera.lookAt(-0.18, 1.26 + camP * 0.08, 0.06);
+  camera.updateMatrixWorld(true);
+
+  // Runner lean back on pull peaks (pivoted firmly at planted boots — ZERO sliding!)
+  runnerMesh.rotation.order = 'YXZ';
+  runnerMesh.rotation.y = Math.atan2(camera.position.x - runnerBasePos.x, camera.position.z - runnerBasePos.z) * 0.35 + 0.14;
+  runnerMesh.rotation.z = leanZ;
+  runnerMesh.position.set(runnerBasePos.x, 0, runnerBasePos.z);
+
+  // Hoist bucket + rotate wooden windlass axle proportionally!
+  well.bucketG.position.y = by;
+  well.bucketG.rotation.z = Math.sin(timeS * 6.5) * 0.055 * (1 - taut * 0.45);
+  well.rollerPivot.rotation.x = -(by - 0.56) * 7.8;
+
+  // Water droplets falling back into dark well shaft as bucket rises!
+  for (const d of well.droplets) {
+    const u = (timeS * 2.2 + d.ph) % 1;
+    const vis = by > 0.78;
+    d.m.visible = vis;
+    if (vis) d.m.position.set(-0.02 + d.ox, Math.max(0.35, by - 0.12 - u * u * 0.72), d.oz);
+  }
+
+  // Thick clearly visible braided hemp rope segments (unit radius * 0.024 = 4.8cm rope!)
+  const bucketHook = new THREE.Vector3(well.wx - 0.02, by + 0.33, well.wz + 0.12);
+  const pulleyPt = well.pulleyWorld.clone();
+  updateCylBetween(well.ropeVertical, well.rollerWorld, bucketHook, 0.022);
+
+  // Exact shoulder world coordinates rotated around planted-foot pivot by leanZ (foreshortened subtly by rotY)!
+  const { shLocalR, shLocalL } = state;
+  const cosY = Math.cos(runnerMesh.rotation.y);
+  const rotLocal = ([lx, ly], zOff) => {
+    const fx = lx * cosY;
+    return new THREE.Vector3(
+      runnerMesh.position.x + fx * Math.cos(leanZ) - ly * Math.sin(leanZ),
+      fx * Math.sin(leanZ) + ly * Math.cos(leanZ),
+      runnerBasePos.z + zOff
+    );
+  };
+  const shoulderR = rotLocal(shLocalR, 0.06);
+  const shoulderL = rotLocal(shLocalL, 0.04);
+  const ropeEndWorld = new THREE.Vector3(runnerMesh.position.x - 0.06, shoulderR.y + 0.02, runnerBasePos.z + 0.14);
+  const midDip = (1 - taut) * 0.22;
+  const handAPos = new THREE.Vector3().lerpVectors(pulleyPt, ropeEndWorld, hAT); handAPos.y -= midDip * 0.65;
+  const handBPos = new THREE.Vector3().lerpVectors(pulleyPt, ropeEndWorld, hBT); handBPos.y -= midDip * 0.55;
+
+  updateCylBetween(well.ropePullUpper, pulleyPt, handBPos, 0.024);
+  updateCylBetween(well.ropePullTail, handBPos, new THREE.Vector3(ropeEndWorld.x - 0.16, ropeEndWorld.y - 0.38, ropeEndWorld.z + 0.08), 0.022);
+
+  // Connect live inked articulated arms (shoulder -> slight elbow bend -> fingered gripping hand!) directly onto rope!
+  const elbA = new THREE.Vector3().lerpVectors(shoulderR, handAPos, 0.5).add(new THREE.Vector3(0.02, -0.10, 0.03));
+  const elbB = new THREE.Vector3().lerpVectors(shoulderL, handBPos, 0.5).add(new THREE.Vector3(-0.02, -0.12, 0.03));
+  updateCylBetween(armA1, shoulderR, elbA, 0.022);
+  updateCylBetween(armA2, elbA, handAPos, 0.020);
+  updateCylBetween(armB1, shoulderL, elbB, 0.022);
+  updateCylBetween(armB2, elbB, handBPos, 0.020);
+  handA.position.copy(handAPos).add(new THREE.Vector3(0, 0, 0.02));
+  handB.position.copy(handBPos).add(new THREE.Vector3(0, 0, 0.02));
+  handA.lookAt(camera.position); handB.lookAt(camera.position);
+
+  // Subtle live breeze sway on branching oak/elm trees
+  for (const tw of well.treeSway) {
+    tw.grp.rotation.z = Math.sin(timeS * 2.1 + tw.phase) * tw.amp;
+    tw.grp.rotation.x = Math.cos(timeS * 1.6 + tw.phase * 1.3) * tw.amp * 0.55;
+  }
+
+  renderer.render(scene, camera);
+  return { frameIdx, by: Number(by.toFixed(3)), leanZ: Number(leanZ.toFixed(3)), taut: Number(taut.toFixed(2)) };
+};
+
+window.__s01bReady = true;
+</script>
+</body>
+</html>

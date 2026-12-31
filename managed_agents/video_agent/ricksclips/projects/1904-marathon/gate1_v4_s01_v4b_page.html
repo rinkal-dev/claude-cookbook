@@ -1,0 +1,440 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Gate 1 v4b — S01 Exact Audio-Synced (1.10s / 33f) Cinzel + Fraunces</title>
+  <style>
+    @font-face {
+      font-family: 'Cinzel';
+      font-weight: 700;
+      font-style: normal;
+      src: url('/ep/assets/fonts/Cinzel_700.ttf') format('truetype');
+    }
+    @font-face {
+      font-family: 'Cinzel';
+      font-weight: 900;
+      font-style: normal;
+      src: url('/ep/assets/fonts/Cinzel_900.ttf') format('truetype');
+    }
+    @font-face {
+      font-family: 'Fraunces';
+      font-weight: 700;
+      font-style: normal;
+      src: url('/ep/assets/fonts/Fraunces_700.ttf') format('truetype');
+    }
+    @font-face {
+      font-family: 'Fraunces';
+      font-weight: 900;
+      font-style: normal;
+      src: url('/ep/assets/fonts/Fraunces_900.ttf') format('truetype');
+    }
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #14100f; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script type="module">
+import * as THREE from '/kit/vendor/three.module.js';
+import { applyPolyHavenHDRI } from '/ep/sets_v3/pbr_assets.js';
+import { build as buildDesk } from '/ep/sets_v4/desk_v4.js';
+import { buildTripodPenHandSVG, TRIPOD_PEN_META } from '/ep/cast/fingered_hands.mjs';
+
+const B2T = p => new THREE.Vector3(p[0], p[2], -p[1]);
+
+let svgSeq = 0;
+function scopeSvgIds(svg, pfx) {
+  const ids = new Set([...svg.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+  if (!ids.size) return svg;
+  let out = svg;
+  for (const id of ids) {
+    const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out
+      .replace(new RegExp(`\\bid="${esc}"`, 'g'), `id="${pfx}${id}"`)
+      .replace(new RegExp(`url\\(#${esc}\\)`, 'g'), `url(#${pfx}${id})`)
+      .replace(new RegExp(`href="#${esc}"`, 'g'), `href="#${pfx}${id}"`);
+  }
+  return out;
+}
+
+function svgToCanvasTexture(svg, width, height) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = width; c.height = height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(url);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      resolve(tex);
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+}
+
+// Render 1904 Approval Document directly on high-res Canvas using REAL loaded Cinzel (900/700) & Fraunces (900/700)!
+// EMPTY SIGN HERE line on frame 1; ZERO Organizer/runner names!
+function buildApprovalDocCanvasTexture() {
+  const S = 1.5; // 1350 x 1710 ultra-crisp 9:16 canvas!
+  const W = Math.round(900 * S), H = Math.round(1140 * S);
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.scale(S, S);
+
+  // Aged cream parchment gradient + subtle edge vignette
+  const base = g.createLinearGradient(0, 0, 900, 1140);
+  base.addColorStop(0.0, '#f8f0dd');
+  base.addColorStop(0.55, '#f0e2c3');
+  base.addColorStop(1.0, '#dfc99e');
+  g.fillStyle = base; g.fillRect(0, 0, 900, 1140);
+
+  const age = g.createRadialGradient(450, 540, 260, 450, 540, 740);
+  age.addColorStop(0.0, 'rgba(160,126,72,0)');
+  age.addColorStop(1.0, 'rgba(148,112,62,0.40)');
+  g.fillStyle = age; g.fillRect(0, 0, 900, 1140);
+
+  // Ornate double committee border
+  g.strokeStyle = '#332318'; g.lineWidth = 5; g.strokeRect(32, 32, 836, 1076);
+  g.strokeStyle = '#6c5136'; g.lineWidth = 2; g.strokeRect(44, 44, 812, 1052);
+
+  // Glossy-look wine ring stain + ink smudge near lower-left edge
+  const wgr = g.createRadialGradient(48, 912, 12, 48, 912, 136);
+  wgr.addColorStop(0.0, 'rgba(98,16,26,0.44)');
+  wgr.addColorStop(0.58, 'rgba(124,28,40,0.22)');
+  wgr.addColorStop(1.0, 'rgba(124,28,40,0)');
+  g.fillStyle = wgr; g.beginPath(); g.arc(48, 912, 136, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(102,18,29,0.34)'; g.lineWidth = 8.5;
+  g.beginPath(); g.arc(52, 912, 96, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = 'rgba(106,20,31,0.18)'; g.beginPath(); g.arc(124, 956, 26, 0, Math.PI * 2); g.fill();
+  g.save(); g.translate(182, 974); g.rotate(-0.24);
+  g.fillStyle = 'rgba(24,32,76,0.20)'; g.beginPath(); g.ellipse(0, 0, 22, 10, 0, 0, Math.PI * 2); g.fill();
+  g.restore();
+
+  // Slightly crooked rushed red-ink COMMITTEE SEAL (upper right)
+  g.save();
+  g.translate(748, 126); g.rotate(-0.19);
+  g.strokeStyle = 'rgba(146,34,28,0.84)'; g.lineWidth = 5.8;
+  g.beginPath(); g.arc(0, 0, 68, 0, Math.PI * 2); g.stroke();
+  g.setLineDash([7, 4]); g.lineWidth = 2.4;
+  g.beginPath(); g.arc(0, 0, 56, 0, Math.PI * 2); g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = 'rgba(146,34,28,0.88)'; g.textAlign = 'center';
+  g.font = '700 15px Cinzel, Fraunces, Georgia, serif'; g.fillText('COMMITTEE', 0, -14);
+  g.font = '900 24px Cinzel, Fraunces, Georgia, serif'; g.fillText('RUSHED', 0, 14);
+  g.font = '700 13px Fraunces, Georgia, serif'; g.fillText('STAMP OFF', 0, 36);
+  g.restore();
+
+  // Masthead in CINZEL 900 UPPERCASE (grabs immediate attention on 9:16!)
+  g.textAlign = 'center';
+  g.fillStyle = '#1f1510';
+  g.font = '900 42px Cinzel, Fraunces, Georgia, serif';
+  g.fillText('1904 OLYMPIC', 392, 124);
+  g.font = '900 48px Cinzel, Fraunces, Georgia, serif';
+  g.fillText('MARATHON', 392, 178);
+
+  g.strokeStyle = '#332318'; g.lineWidth = 3.2;
+  g.beginPath(); g.moveTo(74, 204); g.lineTo(826, 204); g.stroke();
+
+  g.fillStyle = '#84201c';
+  g.font = '900 32px Cinzel, Fraunces, Georgia, serif';
+  g.fillText('OFFICIAL COURSE APPROVAL', 450, 254);
+
+  g.fillStyle = '#2d2016';
+  g.font = '700 21px Fraunces, Georgia, serif';
+  g.fillText('St. Louis, Aug 30, 1904  ·  Dept. of “Fine Enough”', 450, 294);
+
+  g.strokeStyle = '#6c5136'; g.lineWidth = 1.8;
+  g.beginPath(); g.moveTo(118, 316); g.lineTo(782, 316); g.stroke();
+
+  // Helper for crisp messy hand-slashed checkboxes + bold FRAUNCES copy
+  const drawCheckRow = (y, title, sub, titleCol = '#1c130e', subCol = '#35261b', dblCheck = false, checkCol = '#182052') => {
+    g.fillStyle = '#fbf4e4'; g.strokeStyle = '#231811'; g.lineWidth = 3.6;
+    g.fillRect(78, y - 30, 42, 42); g.strokeRect(78, y - 30, 42, 42);
+    g.strokeStyle = checkCol; g.lineWidth = dblCheck ? 5.6 : 7.0; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(81, y - 8); g.lineTo(99, y + 14); g.lineTo(132, y - 42); g.stroke();
+    if (dblCheck) {
+      g.beginPath(); g.moveTo(88, y - 16); g.lineTo(104, y + 8); g.lineTo(140, y - 48); g.stroke();
+    }
+    g.textAlign = 'left';
+    g.fillStyle = titleCol;
+    g.font = '900 27.5px Fraunces, Georgia, serif';
+    g.fillText(title, 140, y);
+    if (sub) {
+      g.fillStyle = subCol;
+      g.font = '700 21px Fraunces, Georgia, serif';
+      g.fillText(sub, 140, y + 32);
+    }
+  };
+
+  drawCheckRow(388, 'Course: ~24.8 mi dirt roads', '(7 steep hills, live traffic & choking dust)');
+  drawCheckRow(490, 'Stray & wild dogs: Permitted', '(runners can just dodge them)');
+  drawCheckRow(592, 'Water stations: ONE well only', '(zero water until ~Mile 12!)', '#1c130e', '#84201c');
+  drawCheckRow(694, 'Dust / medical review: Skipped', '(official verdict: “looks fine”)');
+  drawCheckRow(796, 'Status: SIGN & SHIP IT', '', '#84201c', '#84201c', true, '#84201c');
+
+  // Dashed tear/signature divider + crooked red urgency arrow
+  g.strokeStyle = '#4a3828'; g.lineWidth = 2.4; g.setLineDash([10, 6]);
+  g.beginPath(); g.moveTo(76, 846); g.lineTo(824, 846); g.stroke(); g.setLineDash([]);
+
+  g.strokeStyle = '#8d221c'; g.lineWidth = 4.6; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(166, 864); g.quadraticCurveTo(202, 878, 224, 904); g.stroke();
+  g.beginPath(); g.moveTo(206, 898); g.lineTo(226, 906); g.lineTo(224, 886); g.stroke();
+
+  // EMPTY bold FRAUNCES SIGN HERE line (NO pre-signed ink on frame 1!)
+  g.textAlign = 'left'; g.fillStyle = '#19100b';
+  g.font = '900 40px Fraunces, Georgia, serif';
+  g.fillText('SIGN HERE:', 82, 948);
+  g.strokeStyle = '#19100b'; g.lineWidth = 5.0;
+  g.beginPath(); g.moveTo(352, 956); g.lineTo(816, 956); g.stroke();
+
+  g.textAlign = 'center'; g.fillStyle = '#5a4736';
+  g.font = '700 17px Fraunces, Georgia, serif';
+  g.fillText('Official Committee Approval  ·  Do Not Spill Wine', 450, 1046);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  return tex;
+}
+
+const SIG_CTRL = [
+  [308, 932], [332, 874], [352, 866], [360, 944], [366, 976],
+  [400, 892], [428, 880], [442, 926], [436, 968], [468, 954],
+  [504, 918], [528, 882], [548, 916], [556, 976], [596, 956],
+  [632, 916], [658, 890], [686, 938], [716, 984], [754, 924],
+  [792, 946], [826, 982], [858, 950],
+];
+const SIG_LINE = [[326, 982], [452, 962], [592, 974], [718, 968], [842, 992]];
+
+function sampleSmoothPath(pts, samplesPerSeg = 10) {
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    for (let s = 0; s < samplesPerSeg; s++) {
+      const t = s / samplesPerSeg, t2 = t * t, t3 = t2 * t;
+      out.push([
+        0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+        0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
+      ]);
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+const SIG_PTS = sampleSmoothPath(SIG_CTRL, 10);
+const UND_PTS = sampleSmoothPath(SIG_LINE, 10);
+
+function drawLiveSigCanvas(ctx, drawFrac) {
+  ctx.clearRect(0, 0, 900, 1140);
+  if (drawFrac <= 0.001) return SIG_PTS[0];
+  const mainFrac = Math.min(1, drawFrac / 0.78);
+  const undFrac = drawFrac > 0.78 ? Math.min(1, (drawFrac - 0.78) / 0.22) : 0;
+
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const nMain = Math.max(2, Math.floor(mainFrac * (SIG_PTS.length - 1)) + 1);
+  ctx.strokeStyle = 'rgba(20,28,74,0.95)'; ctx.lineWidth = 11.5;
+  ctx.beginPath(); ctx.moveTo(SIG_PTS[0][0], SIG_PTS[0][1]);
+  for (let i = 1; i < nMain; i++) ctx.lineTo(SIG_PTS[i][0], SIG_PTS[i][1]);
+  ctx.stroke();
+
+  let nib = SIG_PTS[nMain - 1];
+  if (undFrac > 0.01) {
+    const nUnd = Math.max(2, Math.floor(undFrac * (UND_PTS.length - 1)) + 1);
+    ctx.strokeStyle = 'rgba(20,28,74,0.90)'; ctx.lineWidth = 5.6;
+    ctx.beginPath(); ctx.moveTo(UND_PTS[0][0], UND_PTS[0][1]);
+    for (let i = 1; i < nUnd; i++) ctx.lineTo(UND_PTS[i][0], UND_PTS[i][1]);
+    ctx.stroke();
+    nib = UND_PTS[nUnd - 1];
+  }
+  if (drawFrac > 0.14) {
+    const bOp = Math.min(1, (drawFrac - 0.14) / 0.12);
+    ctx.fillStyle = `rgba(18,24,68,${0.90 * bOp})`;
+    ctx.beginPath(); ctx.arc(234, 972, 9.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(258, 984, 4.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(212, 954, 3.6, 0, Math.PI * 2); ctx.fill();
+  }
+  if (drawFrac > 0.56) {
+    ctx.fillStyle = 'rgba(20,28,74,0.84)';
+    ctx.beginPath(); ctx.arc(592, 1004, 5.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  return nib;
+}
+
+let state = null;
+const W = 720, H = 1280;
+
+window.initS01V4b = async () => {
+  // Explicitly wait for Cinzel (700/900) and Fraunces (700/900) local TTFs before rasterizing!
+  await Promise.all([
+    document.fonts.load('700 18px Cinzel'),
+    document.fonts.load('900 48px Cinzel'),
+    document.fonts.load('700 22px Fraunces'),
+    document.fonts.load('900 40px Fraunces'),
+  ]);
+  await document.fonts.ready;
+  const fontAudit = {
+    cinzel900: document.fonts.check('900 48px Cinzel'),
+    fraunces900: document.fonts.check('900 40px Fraunces'),
+  };
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.98;
+  renderer.setSize(W, H, false);
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  await applyPolyHavenHDRI(THREE, renderer, scene, '/ep/assets/look_light/hdris/lonely_road_afternoon_puresky_1k.hdr', 0.36);
+
+  const docTex = buildApprovalDocCanvasTexture();
+  const sigCanvas = document.createElement('canvas'); sigCanvas.width = 900; sigCanvas.height = 1140;
+  const sigCtx = sigCanvas.getContext('2d');
+  const sigTex = new THREE.CanvasTexture(sigCanvas);
+  sigTex.colorSpace = THREE.SRGBColorSpace; sigTex.anisotropy = 4;
+
+  // Reuse s01_approval_v4 grounded desk world (zero edits to desk_v4.js or read-only folders!)
+  const deskInfo = await buildDesk(THREE, scene, 's01_approval_v4', { docTex, sigTex });
+  // Rotate wine bottle so aged BORDEAUX 1898 label faces cleanly into the bottle opening camera!
+  deskInfo.s01Handles.wineG.rotation.y = -0.88;
+  renderer.shadowMap.needsUpdate = true;
+
+  const penSvg = scopeSvgIds(buildTripodPenHandSVG(), `tripod4b_${++svgSeq}_`);
+  const penTex = await svgToCanvasTexture(penSvg, 960, 960);
+  const handW = 0.96, handH = 0.96 * (TRIPOD_PEN_META.height / TRIPOD_PEN_META.width);
+  const handGeo = new THREE.PlaneGeometry(handW, handH);
+  handGeo.translate((0.5 - TRIPOD_PEN_META.nibU) * handW, (TRIPOD_PEN_META.nibV - 0.5) * handH, 0);
+  const penHandMesh = new THREE.Mesh(
+    handGeo,
+    new THREE.MeshBasicMaterial({ map: penTex, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, depthTest: false, depthWrite: false })
+  );
+  penHandMesh.renderOrder = 25;
+  scene.add(penHandMesh);
+
+  const sc = document.createElement('canvas'); sc.width = sc.height = 128;
+  const sg = sc.getContext('2d');
+  const sgr = sg.createRadialGradient(64, 64, 4, 64, 64, 58);
+  sgr.addColorStop(0.0, 'rgba(20,14,18,0.68)');
+  sgr.addColorStop(0.55, 'rgba(20,14,18,0.24)');
+  sgr.addColorStop(1.0, 'rgba(20,14,18,0.0)');
+  sg.fillStyle = sgr; sg.fillRect(0, 0, 128, 128);
+  const nibAO = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.18, 0.14),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, opacity: 0.52, depthWrite: false })
+  );
+  nibAO.rotation.x = -Math.PI / 2;
+  scene.add(nibAO);
+
+  const camera = new THREE.PerspectiveCamera(2 * Math.atan(18 / 32) * 180 / Math.PI, W / H, 0.05, 40);
+  state = { renderer, scene, camera, deskInfo, sigCtx, sigTex, penHandMesh, nibAO };
+  return { ok: true, fontAudit };
+};
+
+// Fast velocity ease-out whip (quartic snap — snappy energy straight off the wine bottle onto the doc!)
+function easeOutQuart(x) {
+  return 1 - Math.pow(1 - x, 4);
+}
+function easeInOutCubic(x) {
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+function bezier3(p0, pc, p1, s) {
+  const u = 1 - s;
+  return [
+    u * u * p0[0] + 2 * u * s * pc[0] + s * s * p1[0],
+    u * u * p0[1] + 2 * u * s * pc[1] + s * s * p1[1],
+    u * u * p0[2] + 2 * u * s * pc[2] + s * s * p1[2],
+  ];
+}
+
+// EXACT S01 AUDIO-SYNCED WINDOW: 0.00-1.10s = f0000-f0033 (33 frames @ 30fps!)
+//   f0000-f0007 (0.00-0.23s, "Who"):   Wine bottle opening (NO lamp!), fast velocity whip launches straight onto doc!
+//   f0008-f0026 (0.27-0.87s, "signed"): Tripod-grip hand enters at ~24% of window & SCRIBBLES LIVE across SIGN HERE!
+//   f0026-f0032 (0.87-1.07s, "off"):    Final flick + pen lifts clear; crisp flatter/square wet-ink doc hits cut f0033!
+window.renderS01V4bAt = async (t) => {
+  const { renderer, scene, camera, deskInfo, sigCtx, sigTex, penHandMesh, nibAO } = state;
+  const h = deskInfo.s01Handles;
+
+  // Earlier live signing: begins at t=0.25 (~f0008), finishes at t=0.81 (~f0026, right on "off"!)
+  const drawFrac = t <= 0.25 ? 0.0 : t >= 0.81 ? 1.0 : (t - 0.25) / 0.56;
+  const armEnter = t <= 0.16 ? 0.0 : t >= 0.25 ? 1.0 : easeInOutCubic((t - 0.16) / 0.09);
+  const armExit = t <= 0.81 ? 0.0 : easeOutQuart(Math.min(1, (t - 0.81) / 0.16));
+  const liftAmt = t < 0.25
+    ? 0.045 * (1 - armEnter) + 0.008
+    : t > 0.81
+    ? armExit * 0.10 + 0.002
+    : 0.002;
+
+  const nibSvg = drawLiveSigCanvas(sigCtx, drawFrac);
+  sigTex.needsUpdate = true;
+
+  // Fast velocity ease-out whip from BORDEAUX 1898 bottle (lamp 40 deg off-screen left!) straight onto square doc!
+  const sWhip = easeOutQuart(Math.min(1, t / 0.72));
+  const pos0 = [-1.14, -0.78, 1.26], posC = [-0.42, -1.22, 1.92], pos1 = [-0.02, -0.34, 2.38];
+  const aim0 = [-0.36, -0.20, 1.04], aimC = [-0.20, 0.04, 1.02], aim1 = [-0.02, 0.05, 0.89];
+  const fov0 = 2 * Math.atan(18 / 32) * 180 / Math.PI;
+  const fov1 = 2 * Math.atan(18 / 26) * 180 / Math.PI;
+
+  const camB = bezier3(pos0, posC, pos1, sWhip);
+  const aimB = bezier3(aim0, aimC, aim1, sWhip);
+  // Subtle micro-drift keeps even final landing alive without slowing whip energy
+  camB[0] += Math.sin(t * Math.PI * 2.0) * 0.005;
+  camB[2] += Math.cos(t * Math.PI * 2.0) * 0.004;
+
+  camera.fov = fov0 + (fov1 - fov0) * sWhip;
+  camera.updateProjectionMatrix();
+  camera.position.copy(B2T(camB));
+  camera.lookAt(B2T(aimB));
+  camera.updateMatrixWorld(true);
+
+  const enterOffX = (1 - armEnter) * 260;
+  const enterOffY = (1 - armEnter) * 190;
+  const exitOffX = armExit * 290;
+  const exitOffY = armExit * 210;
+
+  penHandMesh.visible = t > 0.16 && armExit < 0.96;
+  nibAO.visible = penHandMesh.visible;
+  if (penHandMesh.visible) {
+    const nibWorld = h.evalDocSurfaceWorld(nibSvg[0] + enterOffX + exitOffX, nibSvg[1] + enterOffY + exitOffY, liftAmt);
+    penHandMesh.position.copy(nibWorld);
+    penHandMesh.lookAt(camera.position);
+    penHandMesh.rotation.z += (drawFrac > 0 && drawFrac < 1 ? Math.sin(t * 58) * 0.052 : -0.02);
+    const shWorld = h.evalDocSurfaceWorld(nibSvg[0] + enterOffX + exitOffX + 16, nibSvg[1] + enterOffY + exitOffY + 12, 0.005);
+    nibAO.position.copy(shWorld);
+    nibAO.material.opacity = Math.max(0.10, 0.52 - liftAmt * 2.6) * armEnter * (1 - armExit);
+  }
+
+  // Flickering 1904 kerosene lamp warm wash
+  const flick = Math.sin(t * 28.0) * 0.14 + Math.sin(t * 52.0 + 1.1) * 0.09;
+  deskInfo.lampPt.intensity = 2.15 + flick;
+  if (deskInfo.oilLampHandles) {
+    const { flameG, flHalo } = deskInfo.oilLampHandles;
+    flameG.scale.set(1.0 - flick * 0.14, 1.0 + flick * 0.38, 1.0 - flick * 0.14);
+    flameG.rotation.z = flick * 0.22;
+    flHalo.scale.set(0.24 + flick * 0.04, 0.24 + flick * 0.06, 1);
+  }
+
+  renderer.render(scene, camera);
+  return { drawFrac, sWhip, armEnter, armExit };
+};
+
+window.__s01v4bReady = true;
+</script>
+</body>
+</html>

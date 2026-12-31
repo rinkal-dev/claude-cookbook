@@ -1,0 +1,143 @@
+{
+  "ok": true,
+  "envIntensity": 0.45,
+  "grassTuftInstances": 1705,
+  "gate4_sfx_cues": [
+    {
+      "cue": "rope_creak_strain_start",
+      "local_frame": 8,
+      "global_frame": 90,
+      "time_s": 3,
+      "vo_word": "one",
+      "note": "Taut rope grip engages, bucket begins steady upward haul"
+    },
+    {
+      "cue": "rope_creak_max_peak",
+      "local_frame": 15,
+      "global_frame": 97,
+      "time_s": 3.233,
+      "vo_word": "water",
+      "note": "Max steady strain heave (RMS 6973 peak in VO)"
+    },
+    {
+      "cue": "bucket_clear_rim_drip",
+      "local_frame": 29,
+      "global_frame": 111,
+      "time_s": 3.7,
+      "vo_word": "well,",
+      "note": "Upright bucket clears stone coping rim; water droplets drip back into shaft"
+    }
+  ],
+  "activeAssets": [
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/hdris/lonely_road_afternoon_puresky_1k.hdr",
+      "meshes": 1
+    },
+    {
+      "slot": "scene.environment",
+      "path": "projects/1904-marathon/assets/look_light/hdris/lonely_road_afternoon_puresky_1k.hdr",
+      "meshes": 1
+    },
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/textures/brick_wall__mixed_brick_wall/mixed_brick_wall_diffuse_1k.jpg",
+      "meshes": 1
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/brick_wall__mixed_brick_wall/mixed_brick_wall_nor_gl_1k.jpg",
+      "meshes": 1
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/brick_wall__mixed_brick_wall/mixed_brick_wall_rough_1k.jpg",
+      "meshes": 1
+    },
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/textures/dirt_road__gravelly_sand/gravelly_sand_diffuse_1k.jpg",
+      "meshes": 2
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/dirt_road__gravelly_sand/gravelly_sand_nor_gl_1k.jpg",
+      "meshes": 2
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/dirt_road__gravelly_sand/gravelly_sand_rough_1k.jpg",
+      "meshes": 2
+    },
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/textures/grass_meadow__leafy_grass/leafy_grass_diffuse_1k.jpg",
+      "meshes": 1
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/grass_meadow__leafy_grass/leafy_grass_nor_gl_1k.jpg",
+      "meshes": 1
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/grass_meadow__leafy_grass/leafy_grass_rough_1k.jpg",
+      "meshes": 1
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/metal_brass__metal_plate/metal_plate_nor_gl_1k.jpg",
+      "meshes": 9
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/metal_brass__metal_plate/metal_plate_rough_1k.jpg",
+      "meshes": 9
+    },
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/textures/stone_cobble__rock_wall_13/rock_wall_13_diffuse_1k.jpg",
+      "meshes": 21
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/stone_cobble__rock_wall_13/rock_wall_13_nor_gl_1k.jpg",
+      "meshes": 21
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/stone_cobble__rock_wall_13/rock_wall_13_rough_1k.jpg",
+      "meshes": 21
+    },
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/textures/tree_bark__bark_brown_02/bark_brown_02_diffuse_1k.jpg",
+      "meshes": 340
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/tree_bark__bark_brown_02/bark_brown_02_nor_gl_1k.jpg",
+      "meshes": 340
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/tree_bark__bark_brown_02/bark_brown_02_rough_1k.jpg",
+      "meshes": 340
+    },
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/textures/wood_planks__weathered_brown_planks/weathered_brown_planks_diffuse_1k.jpg",
+      "meshes": 54
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/wood_planks__weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+      "meshes": 54
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/wood_planks__weathered_brown_planks/weathered_brown_planks_rough_1k.jpg",
+      "meshes": 54
+    }
+  ]
+}

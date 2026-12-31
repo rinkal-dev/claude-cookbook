@@ -1,0 +1,422 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>S01b v6 — Water Well Stone Color Revert (02.733-03.967s / 37f)</title>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #1e1a16; }
+    canvas#out { display: block; width: 720px; height: 1280px; }
+  </style>
+</head>
+<body>
+<canvas id="out" width="720" height="1280"></canvas>
+<script type="module">
+import * as THREE from '/kit/vendor/three.module.js';
+import { initPuppets, svgFor, metrics, poseHands, CARD } from '/kit/puppets.mjs';
+import * as char2d from '/puppets/char2d.mjs';
+import * as memes from '/puppets/memes.mjs';
+import * as memes2 from '/puppets/memes2.mjs';
+import * as memes3 from '/puppets/memes3.mjs';
+import * as bodies from '/puppets/bodies.mjs';
+import * as cast from '/puppets/cast.mjs';
+import * as castkit from '/puppets/castkit.mjs';
+import * as grips from '/puppets/grips.mjs';
+import * as headWear from '/puppets/head_wear.mjs';
+import * as outfitLib from '/puppets/outfit_lib.mjs';
+import * as marathonSheet from '/puppets/sheets/marathon.mjs';
+import { build as buildWellV6 } from '/ep/sets_v4/well_1904_v6.js';
+import { fingeredHandGroup } from '/ep/cast/fingered_hands.mjs';
+
+const { brush } = char2d;
+const SOFT_INK = '#4b392e'; // Warm sepia-brown outline matching sunlit 3D masonry/wood!
+const { P, L, ell, drop, f1 } = memes;
+
+const brow = (x0, y0, qx, qy, x1, y1, w = 6.8) => brush(x0, y0, qx, qy, x1, y1, w, { bias: 0.44, tip: 0.30, col: SOFT_INK });
+const teethBox = (cx, y, hw, hh) => {
+  const x0 = cx - hw, x1 = cx + hw, y0 = y - hh, y1 = y + hh;
+  let o = P(`M${f1(x0)},${f1(y0)} Q${f1(cx)},${f1(y0 - 3)} ${f1(x1)},${f1(y0)} L${f1(x1)},${f1(y1)} Q${f1(cx)},${f1(y1 + 3)} ${f1(x0)},${f1(y1)} Z`, '#ede3ce', SOFT_INK, 4.4);
+  o += L(`M${f1(x0)},${f1(y)} L${f1(x1)},${f1(y)}`, 2.2, SOFT_INK);
+  for (let k = 1; k < 4; k++) { const x = x0 + (x1 - x0) * (k / 4); o += L(`M${f1(x)},${f1(y0 + 1)} L${f1(x)},${f1(y1 - 1)}`, 2.2, SOFT_INK); }
+  return o;
+};
+
+const WELL_FACES = {
+  well_grip_focus: (cx, hy) => {
+    const o = [];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 31, ey = hy - 12;
+      o.push(ell(ex + 5.5, ey - 2.5, 7.6, 9.6, SOFT_INK), ell(ex + 3.5, ey - 5.2, 2.2, 2.4, '#ede2cc'));
+      o.push(brow(ex - s * 15, ey - 20, ex, ey - 20, ex + s * 15, ey - 14, 6.8));
+    }
+    o.push(ell(cx + 2, hy + 42, 9, 7, SOFT_INK));
+    return { over: o, rot: 1 };
+  },
+  well_pull_strain: (cx, hy) => {
+    const o = [];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 31, ey = hy - 12;
+      o.push(brush(ex - 13, ey + 2, ex, ey - 4, ex + 13, ey + 3, 6.4, { tip: 0.44, col: SOFT_INK }));
+      o.push(brow(ex - s * 16, ey - 20, ex, ey - 16, ex + s * 16, ey - 9, 7.6));
+    }
+    o.push(teethBox(cx + 1, hy + 40, 21, 10.5), drop(cx - 76, hy - 34, 9.5, '#8ec6dc'));
+    return { over: o, rot: -3 };
+  },
+  well_max_heave: (cx, hy) => {
+    const o = [];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 31, ey = hy - 11;
+      o.push(L(`M${f1(ex - 13)},${f1(ey - 6)} L${f1(ex + 5 * s)},${f1(ey + 1)} L${f1(ex - 13)},${f1(ey + 8)}`, 6.2, SOFT_INK));
+      o.push(brow(ex - s * 17, ey - 21, ex, ey - 15, ex + s * 17, ey - 7, 8.2));
+    }
+    o.push(teethBox(cx + 2, hy + 40, 23, 11.5), drop(cx - 78, hy - 36, 11.0, '#8ec6dc'), drop(cx + 76, hy - 22, 8.5, '#8ec6dc'));
+    return { over: o, rot: -5 };
+  },
+  well_hold_breath: (cx, hy) => {
+    const o = [];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 31, ey = hy - 12;
+      o.push(ell(ex + 5.0, ey - 2.0, 7.2, 9.0, SOFT_INK));
+      o.push(brow(ex - s * 15, ey - 20, ex, ey - 21, ex + s * 15, ey - 16, 6.6));
+    }
+    o.push(ell(cx + 2, hy + 43, 10, 9.5, SOFT_INK), ell(cx + 2, hy + 47, 5, 3, '#c4606c'), drop(cx - 74, hy - 32, 9.0, '#8ec6dc'));
+    return { over: o, rot: -1 };
+  },
+};
+
+const { O, SKIN } = outfitLib;
+O('well_runner_9', '1904 Runner #9', 'Sport', 'm', ['#445e7e', '#ded2ba', '#e2d7bf'], [
+  ['tank', SKIN], ['raceBib', '9', '#e2d7bf'], ['sideStripes', 'b', 2], ['belt', 'b', 'none', 0.84],
+]);
+const baseCastMap = Object.fromEntries(marathonSheet.CAST.map(sp => [sp.name, sp]));
+const localSpecs = {
+  ...baseCastMap,
+  well_runner_9: headWear.wear({
+    form: 'standard', face: 'standard', views: true, sideFarArm: false, faceShadow: true,
+    name: 'well_runner_9', label: 'Runner #9', size: 'standard', outfit: 'well_runner_9',
+  }, 'sidePart', { col: '#543b2a' }),
+};
+
+const memesMerged = { ...memes, MEMES: { ...memes.MEMES, ...WELL_FACES } };
+let suppressSvgArms = false;
+const char2dHook = {
+  ...char2d,
+  drawCharacter: (S, opts) => char2d.drawCharacter(suppressSvgArms ? { ...S, arms: () => ({}) } : S, opts),
+};
+initPuppets({ char2d: char2dHook, memes: memesMerged, memes2, memes3, bodies, cast, castkit, castIndex: localSpecs, grips, motion: null });
+
+let svgSeq = 0;
+function scopeSvgIds(svg, pfx) {
+  const ids = new Set([...svg.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+  if (!ids.size) return svg;
+  let out = svg;
+  for (const id of ids) {
+    const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(`\\bid="${esc}"`, 'g'), `id="${pfx}${id}"`).replace(new RegExp(`url\\(#${esc}\\)`, 'g'), `url(#${pfx}${id})`).replace(new RegExp(`href="#${esc}"`, 'g'), `href="#${pfx}${id}"`);
+  }
+  return out;
+}
+
+// Soft afternoon cream face + warm-sepia ink outlines (kills stark digital white & razor black cutout feel!)
+function integrateCharPalette(svg) {
+  let out = svg.replace(
+    /<stop offset="0" stop-color="#ffffff"\/><stop offset="\.5" stop-color="#ffffff"\/><stop offset="1" stop-color="#ffffff"\/>/gi,
+    `<stop offset="0" stop-color="#e8d6b4"/><stop offset=".52" stop-color="#d8be96"/><stop offset="1" stop-color="#b8986c"/>`
+  );
+  // Warm up any remaining raw char2d #2a1a1f ink strokes/fills to match sunlit 3D wood & stone outlines
+  out = out.replace(/#2a1a1f/gi, SOFT_INK);
+  // Keep crisp warm sepia readability on bib numeral "9" without harsh digital pure black
+  out = out.replace(/fill="#000000"|fill="#000"/gi, `fill="#3c2d24"`);
+  out = out.replace(/stroke="#000000"|stroke="#000"/gi, `stroke="${SOFT_INK}"`);
+  return out;
+}
+
+// Renders SVG w/ subtle directional key-light rim + meadow ground bounce + optical micro-softness matching 3D assets!
+function svgToSoftIntegratedTexture(svg, scale = 1.65) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(); const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+    img.onload = () => {
+      const cw = Math.round(CARD.W * scale), ch = Math.round(CARD.H * scale);
+      const base = document.createElement('canvas'); base.width = cw; base.height = ch;
+      const bg = base.getContext('2d');
+      bg.drawImage(img, 0, 0, cw, ch); URL.revokeObjectURL(url);
+
+      // Subtle directional sunlit rim (upper-left key) & warm meadow bounce (lower boots/hem) strictly inside alpha silhouette
+      bg.save(); bg.globalCompositeOperation = 'source-atop';
+      const sunRim = bg.createLinearGradient(0, 0, cw * 0.85, ch * 0.55);
+      sunRim.addColorStop(0.0, 'rgba(255,226,164,0.20)');
+      sunRim.addColorStop(0.45, 'rgba(255,226,164,0.0)');
+      sunRim.addColorStop(1.0, 'rgba(92,74,56,0.12)');
+      bg.fillStyle = sunRim; bg.fillRect(0, 0, cw, ch);
+
+      const turfBounce = bg.createLinearGradient(0, ch * 0.65, 0, ch);
+      turfBounce.addColorStop(0.0, 'rgba(108,136,58,0.0)');
+      turfBounce.addColorStop(1.0, 'rgba(92,124,48,0.22)');
+      bg.fillStyle = turfBounce; bg.fillRect(0, ch * 0.65, cw, ch * 0.35);
+      bg.restore();
+
+      // Gentle optical micro-softness pass matching softened stone/wood/foliage edge acuity (bib 9 stays sharp!)
+      const out = document.createElement('canvas'); out.width = cw; out.height = ch;
+      const og = out.getContext('2d');
+      og.drawImage(base, 0, 0);
+      og.save(); og.globalAlpha = 0.30; og.filter = 'blur(1.1px)'; og.drawImage(base, 0, 0); og.restore();
+
+      const tex = new THREE.CanvasTexture(out); tex.colorSpace = THREE.SRGBColorSpace; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.anisotropy = 8;
+      resolve(tex);
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); reject(e); }; img.src = url;
+  });
+}
+
+function updateCylBetween(mesh, pA, pB, radius = 0.022) {
+  const dir = new THREE.Vector3().subVectors(pB, pA);
+  const len = Math.max(0.005, dir.length());
+  mesh.position.copy(pA).addScaledVector(dir, 0.5);
+  mesh.scale.set(radius, len, radius);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+}
+
+async function makeGrippingHandTex(flip = false) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 80 80" width="128" height="128">` +
+    fingeredHandGroup(-6, 0, -18, 1.12, 'grip', { ink: SOFT_INK, inner: '#5a483c', hi: '#9c8672', flip }) + `</svg>`;
+  const img = new Image(); const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+  return new Promise((resolve, reject) => {
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 128; c.getContext('2d').drawImage(img, 0, 0, 128, 128);
+      URL.revokeObjectURL(url); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; resolve(t);
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); reject(e); }; img.src = url;
+  });
+}
+
+function collectActiveAssetsAudit(scene) {
+  const counts = new Map();
+  const addSrc = (src, slot) => { if (!src) return; const k = `${slot}::${src}`; counts.set(k, (counts.get(k) || 0) + 1); };
+  if (scene.environment?.userData?.sourcePath) addSrc(scene.environment.userData.sourcePath, 'scene.environment');
+  scene.traverse(obj => {
+    if (!obj.isMesh || !obj.visible) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      if (!mat) continue;
+      for (const slot of ['map', 'roughnessMap', 'normalMap', 'metalnessMap']) {
+        const sp = mat[slot]?.userData?.sourcePath; if (sp) addSrc(sp, slot);
+      }
+    }
+  });
+  return [...counts.entries()].map(([k, meshes]) => { const [slot, path] = k.split('::'); return { slot, path, meshes }; })
+    .sort((a, b) => a.path.localeCompare(b.path) || a.slot.localeCompare(b.slot));
+}
+
+function interpKeys(frame, keys) {
+  if (frame <= keys[0][0]) return keys[0][1];
+  if (frame >= keys[keys.length - 1][0]) return keys[keys.length - 1][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const [f0, v0] = keys[i], [f1, v1] = keys[i + 1];
+    if (frame >= f0 && frame <= f1) {
+      const u = (frame - f0) / (f1 - f0);
+      const e = -(Math.cos(Math.PI * u) - 1) / 2;
+      return v0 + (v1 - v0) * e;
+    }
+  }
+  return keys[0][1];
+}
+
+// IDENTICAL locked steady one-way haul, upright bucket, rope tail drop & Gate 4 foley markers!
+const BUCKET_Y = [[0, 0.56], [8, 0.80], [15, 1.12], [29, 1.44], [36, 1.48]];
+const LEAN_Z = [[0, 0.02], [8, 0.14], [15, 0.21], [29, 0.23], [36, 0.22]];
+const HAND_A_T = [[0, 0.56], [15, 0.68], [29, 0.76], [36, 0.78]];
+const HAND_B_T = [[0, 0.76], [15, 0.86], [29, 0.94], [36, 0.96]];
+
+const GATE4_SFX_CUES = [
+  { cue: 'rope_creak_strain_start', local_frame: 8,  global_frame: 90,  time_s: 3.000, vo_word: 'one',    note: 'Taut rope grip engages, bucket begins steady upward haul' },
+  { cue: 'rope_creak_max_peak',     local_frame: 15, global_frame: 97,  time_s: 3.233, vo_word: 'water',  note: 'Max steady strain heave (RMS 6973 peak in VO)' },
+  { cue: 'bucket_clear_rim_drip',   local_frame: 29, global_frame: 111, time_s: 3.700, vo_word: 'well,',  note: 'Upright bucket clears stone coping rim; water droplets drip back into shaft' },
+];
+
+const STANDING_ENV_STANDARD = {
+  grass_meadow: 'Continuous velvety meadow turf (26k wrap-around micro-strokes + subtle leafy_grass grain) + soft feathered upright transparent wisps (depthWrite: false) running continuously under characters/props with zero bare cutout patches.',
+  trees_and_leaves: 'Gnarled bark_brown_02 branching skeletons paired w/ dense non-streaky multi-angled leaf-cluster sprays (constrained yaw), late-summer olive/lime-gold outer highlights over forest shade, and atmospheric haze.',
+  note_file: 'projects/1904-marathon/STANDING_ENV_STANDARD.md',
+};
+
+let state = null;
+const W = 720, H = 1280;
+const outCanvas = document.getElementById('out');
+const outCtx = outCanvas.getContext('2d');
+
+window.initS01bV6 = async () => {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+  renderer.setSize(W, H, false);
+
+  const scene = new THREE.Scene();
+  const well = await buildWellV6(THREE, scene, renderer);
+  renderer.shadowMap.needsUpdate = true;
+
+  const entry = { puppet: 'cast:well_runner_9', height: 1.72 };
+  const m = metrics(entry); const k = entry.height / m.px;
+  const ph = poseHands(entry, { view: '34', dir: 1, pose: 'stand', face: 'well_grip_focus' });
+  const shLocalR = ph ? [(ph.sh.R[0] - CARD.CX) * k, (CARD.GY - ph.sh.R[1]) * k] : [0.16, 0.90];
+  const shLocalL = ph ? [(ph.sh.L[0] - CARD.CX) * k, (CARD.GY - ph.sh.L[1]) * k] : [-0.14, 0.90];
+
+  suppressSvgArms = true;
+  const faceTex = {};
+  for (const fn of ['well_grip_focus', 'well_pull_strain', 'well_max_heave', 'well_hold_breath']) {
+    let svg = svgFor(entry, { view: '34', dir: 1, pose: 'stand', face: fn, mouth: 'closed', blink: false, lit: true });
+    svg = integrateCharPalette(svg); svg = scopeSvgIds(svg, `s01bv6_${++svgSeq}_`);
+    faceTex[fn] = await svgToSoftIntegratedTexture(svg, 1.65);
+  }
+  suppressSvgArms = false;
+
+  const planeGeo = new THREE.PlaneGeometry(1, 1);
+  planeGeo.translate(0, 0.5 - (CARD.H - CARD.GY) / CARD.H, 0);
+  // Warm cream multiplier keeps face highlights in the SAME luminance range as sunlit stone under ACES exposure 1.12!
+  const runnerMat = new THREE.MeshBasicMaterial({ map: faceTex.well_grip_focus, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, color: '#e6dac4' });
+  const runnerMesh = new THREE.Mesh(planeGeo, runnerMat);
+  const runnerBasePos = new THREE.Vector3(-1.12, 0.0, 0.14);
+  runnerMesh.position.copy(runnerBasePos);
+  runnerMesh.scale.set(CARD.W * k, CARD.H * k, 1);
+  scene.add(runnerMesh);
+
+  const aoC = document.createElement('canvas'); aoC.width = aoC.height = 128; const ag = aoC.getContext('2d');
+  const agr = ag.createRadialGradient(64, 64, 6, 64, 64, 58);
+  agr.addColorStop(0, 'rgba(18,28,10,0.78)'); agr.addColorStop(0.5, 'rgba(22,34,12,0.34)'); agr.addColorStop(1, 'rgba(22,34,12,0)');
+  ag.fillStyle = agr; ag.fillRect(0, 0, 128, 128);
+  const aoTex = new THREE.CanvasTexture(aoC);
+  const rAo = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.36), new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, opacity: 0.62, depthWrite: false }));
+  rAo.rotation.x = -Math.PI / 2; rAo.position.set(runnerBasePos.x, 0.010, runnerBasePos.z); scene.add(rAo);
+  const rSh = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1.92), new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, opacity: 0.20, depthWrite: false }));
+  rSh.rotation.order = 'YXZ'; rSh.rotation.set(-Math.PI / 2, -1.16, 0);
+  rSh.position.set(runnerBasePos.x + 0.72, 0.008, runnerBasePos.z - 0.30); scene.add(rSh);
+
+  // Warm-sepia espresso inked arms & hands seamlessly matched to Runner #9's softened outlines
+  const inkArmMat = new THREE.MeshBasicMaterial({ color: SOFT_INK });
+  const armCylGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
+  const armA1 = new THREE.Mesh(armCylGeo, inkArmMat); scene.add(armA1);
+  const armA2 = new THREE.Mesh(armCylGeo, inkArmMat); scene.add(armA2);
+  const armB1 = new THREE.Mesh(armCylGeo, inkArmMat); scene.add(armB1);
+  const armB2 = new THREE.Mesh(armCylGeo, inkArmMat); scene.add(armB2);
+
+  const gripTex = await makeGrippingHandTex(false);
+  const handMat = new THREE.MeshBasicMaterial({ map: gripTex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, depthTest: false });
+  const handA = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.25), handMat); handA.renderOrder = 10; scene.add(handA);
+  const handB = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.25), handMat); handB.renderOrder = 11; scene.add(handB);
+
+  const camera = new THREE.PerspectiveCamera(2 * Math.atan(18 / 25) * 180 / Math.PI, W / H, 0.08, 220);
+  state = { renderer, scene, camera, well, faceTex, runnerMesh, runnerMat, runnerBasePos, armA1, armA2, armB1, armB2, handA, handB, shLocalR, shLocalL };
+  return {
+    ok: true,
+    envIntensity: scene.environmentIntensity,
+    grassTuftInstances: well.tuftInstances,
+    stoneBlockCount: well.stoneBlocks,
+    gate4_sfx_cues: GATE4_SFX_CUES,
+    standing_env_standard: STANDING_ENV_STANDARD,
+    activeAssets: collectActiveAssetsAudit(scene),
+  };
+};
+
+const softC = document.createElement('canvas'); softC.width = 360; softC.height = 640; const softCtx = softC.getContext('2d');
+const bloomC = document.createElement('canvas'); bloomC.width = 180; bloomC.height = 320; const bloomCtx = bloomC.getContext('2d');
+function compositeSoftFrame(srcCanvas) {
+  softCtx.drawImage(srcCanvas, 0, 0, 360, 640);
+  bloomCtx.drawImage(softC, 0, 0, 180, 320);
+
+  outCtx.globalCompositeOperation = 'source-over';
+  outCtx.globalAlpha = 1.0;
+  outCtx.drawImage(srcCanvas, 0, 0, W, H);
+
+  outCtx.imageSmoothingEnabled = true; outCtx.imageSmoothingQuality = 'high';
+  outCtx.globalAlpha = 0.28;
+  outCtx.drawImage(softC, 0, 0, W, H);
+
+  outCtx.globalAlpha = 0.055;
+  outCtx.globalCompositeOperation = 'screen';
+  outCtx.drawImage(bloomC, 0, 0, W, H);
+
+  outCtx.globalAlpha = 1.0;
+  outCtx.globalCompositeOperation = 'source-over';
+}
+
+window.renderS01bV6At = (frameIdx) => {
+  const { renderer, scene, camera, well, faceTex, runnerMesh, runnerMat, runnerBasePos, armA1, armA2, armB1, armB2, handA, handB, shLocalR, shLocalL } = state;
+  const t = frameIdx / 36;
+  const timeS = frameIdx / 30;
+
+  if (frameIdx >= 14 && frameIdx <= 22) runnerMat.map = faceTex.well_max_heave;
+  else if ((frameIdx >= 7 && frameIdx <= 13) || (frameIdx >= 23 && frameIdx <= 31)) runnerMat.map = faceTex.well_pull_strain;
+  else if (frameIdx >= 32) runnerMat.map = faceTex.well_hold_breath;
+  else runnerMat.map = faceTex.well_grip_focus;
+
+  const by = interpKeys(frameIdx, BUCKET_Y);
+  const leanZ = interpKeys(frameIdx, LEAN_Z);
+  const hAT = interpKeys(frameIdx, HAND_A_T);
+  const hBT = interpKeys(frameIdx, HAND_B_T);
+
+  const camP = -(Math.cos(Math.PI * t) - 1) / 2;
+  camera.position.set(-0.28 + camP * 0.24, 1.56 - camP * 0.05, 5.30 - camP * 0.44);
+  camera.lookAt(-0.18, 1.24 + camP * 0.08, 0.06);
+  camera.updateMatrixWorld(true);
+
+  runnerMesh.rotation.order = 'YXZ';
+  runnerMesh.rotation.y = Math.atan2(camera.position.x - runnerBasePos.x, camera.position.z - runnerBasePos.z) * 0.35 + 0.14;
+  runnerMesh.rotation.z = leanZ;
+  runnerMesh.position.set(runnerBasePos.x, 0, runnerBasePos.z);
+
+  well.bucketG.position.y = by;
+  well.bucketG.rotation.set(0, 0, 0);
+  well.rollerPivot.rotation.x = -(by - 0.56) * 7.8;
+
+  for (const d of well.droplets) {
+    const u = (timeS * 2.2 + d.ph) % 1;
+    const vis = by > 0.78;
+    d.m.visible = vis;
+    if (vis) d.m.position.set(-0.02 + d.ox, Math.max(0.35, by - 0.12 - u * u * 0.72), d.oz);
+  }
+
+  const bucketHook = new THREE.Vector3(well.wx - 0.02, by + 0.33, well.wz + 0.12);
+  const pulleyPt = well.pulleyWorld.clone();
+  updateCylBetween(well.ropeVertical, well.rollerWorld, bucketHook, 0.022);
+
+  const cosY = Math.cos(runnerMesh.rotation.y);
+  const rotLocal = ([lx, ly], zOff) => {
+    const fx = lx * cosY;
+    return new THREE.Vector3(
+      runnerMesh.position.x + fx * Math.cos(leanZ) - ly * Math.sin(leanZ),
+      fx * Math.sin(leanZ) + ly * Math.cos(leanZ),
+      runnerBasePos.z + zOff
+    );
+  };
+  const shoulderR = rotLocal(shLocalR, 0.08);
+  const shoulderL = rotLocal(shLocalL, 0.05);
+  const ropeEndWorld = new THREE.Vector3(runnerMesh.position.x + 0.16, 0.72, runnerBasePos.z + 0.14);
+  const handAPos = new THREE.Vector3().lerpVectors(pulleyPt, ropeEndWorld, hAT);
+  const handBPos = new THREE.Vector3().lerpVectors(pulleyPt, ropeEndWorld, hBT);
+
+  updateCylBetween(well.ropePullUpper, pulleyPt, handBPos, 0.023);
+  const tailGround = new THREE.Vector3(handBPos.x + 0.08, 0.015, handBPos.z + 0.06);
+  updateCylBetween(well.ropePullTail, handBPos, tailGround, 0.021);
+
+  const elbA = new THREE.Vector3().lerpVectors(shoulderR, handAPos, 0.50).add(new THREE.Vector3(0.05, -0.14, 0.05));
+  const elbB = new THREE.Vector3().lerpVectors(shoulderL, handBPos, 0.48).add(new THREE.Vector3(-0.04, -0.16, 0.06));
+  updateCylBetween(armA1, shoulderR, elbA, 0.025); updateCylBetween(armA2, elbA, handAPos, 0.022);
+  updateCylBetween(armB1, shoulderL, elbB, 0.025); updateCylBetween(armB2, elbB, handBPos, 0.022);
+  handA.position.copy(handAPos).add(new THREE.Vector3(0, 0, 0.03));
+  handB.position.copy(handBPos).add(new THREE.Vector3(0, 0, 0.03));
+  handA.lookAt(camera.position); handB.lookAt(camera.position);
+
+  for (const tw of well.treeSway) {
+    tw.grp.rotation.z = Math.sin(timeS * 2.1 + tw.phase) * tw.amp;
+    tw.grp.rotation.x = Math.cos(timeS * 1.6 + tw.phase * 1.3) * tw.amp * 0.55;
+  }
+
+  renderer.render(scene, camera);
+  compositeSoftFrame(renderer.domElement);
+  return { frameIdx, by: Number(by.toFixed(3)), leanZ: Number(leanZ.toFixed(3)), bucketRotZ: 0 };
+};
+
+window.__s01bv6Ready = true;
+</script>
+</body>
+</html>

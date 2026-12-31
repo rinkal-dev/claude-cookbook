@@ -1,0 +1,143 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Gate 1 Keyframes</title>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #181818; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script type="module">
+import * as THREE from '/kit/vendor/three.module.js';
+import { initPuppets, svgFor, metrics, CARD } from '/kit/puppets.mjs';
+import { lieOf } from '/kit/poses.mjs';
+import * as char2d from '/puppets/char2d.mjs';
+import * as memes from '/puppets/memes.mjs';
+import * as memes2 from '/puppets/memes2.mjs';
+import * as memes3 from '/puppets/memes3.mjs';
+import * as bodies from '/puppets/bodies.mjs';
+import * as cast from '/puppets/cast.mjs';
+import * as castkit from '/puppets/castkit.mjs';
+import * as grips from '/puppets/grips.mjs';
+import * as marathonSheet from '/puppets/sheets/marathon.mjs';
+
+const castIndex = {};
+for (const sp of marathonSheet.CAST) castIndex[sp.name] = sp;
+initPuppets({ char2d, memes, memes2, memes3, bodies, cast, castkit, castIndex, grips, faceShadow: false });
+
+const B2T = p => new THREE.Vector3(p[0], p[2], -p[1]);
+
+function svgToTexture(svg, scale = 1.5) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = Math.round(CARD.W * scale);
+      c.height = Math.round(CARD.H * scale);
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      resolve(tex);
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+}
+
+let renderer = null;
+window.renderShot = async (cfg) => {
+  const { W, H, setModule, mode, cam, cards } = cfg;
+  if (!renderer) {
+    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    document.body.appendChild(renderer.domElement);
+  }
+  renderer.setSize(W, H, false);
+
+  const scene = new THREE.Scene();
+  const mod = await import(setModule);
+  mod.build(THREE, scene, mode);
+
+  const aspect = W / H;
+  // Convert 36mm-tall vertical film lens to vertical FOV degrees
+  const fovV = cam.fov ?? (2 * Math.atan(18 / (cam.lens || 28)) * 180 / Math.PI);
+  const camera = new THREE.PerspectiveCamera(fovV, aspect, 0.08, 220);
+  camera.position.copy(B2T(cam.pos));
+  camera.lookAt(B2T(cam.aim));
+  camera.updateMatrixWorld(true);
+
+  const planeGeo = new THREE.PlaneGeometry(1, 1);
+  planeGeo.translate(0, 0.5 - (CARD.H - CARD.GY) / CARD.H, 0); // feet sit at local y = 0
+
+  for (const cd of cards) {
+    const entry = { puppet: 'cast:' + cd.who, height: cd.h ?? 1.72, face_shadow: false };
+    const m = metrics(entry);
+    const k = entry.height / m.px;
+    const st = {
+      view: cd.view || 'front',
+      dir: cd.dir ?? 1,
+      pose: cd.pose || 'stand',
+      face: cd.face || 'standard',
+      mouth: cd.mouth || 'closed',
+      blink: false,
+      prop: cd.prop || null,
+      hand: cd.hand || 'R',
+    };
+    const svg = svgFor(entry, st);
+    const tex = await svgToTexture(svg, cd.scale ?? 1.5);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      alphaTest: 0.05,
+      side: THREE.DoubleSide,
+      color: new THREE.Color(cd.tint || '#ffffff'),
+    });
+    const mesh = new THREE.Mesh(planeGeo, mat);
+    const pos = B2T(cd.pos);
+    mesh.position.copy(pos);
+    mesh.scale.set(CARD.W * k, CARD.H * k, 1);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.y = Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z);
+    const lie = lieOf(st);
+    if (lie) {
+      // Lay collapsed runner flat on the dusty ground
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.rotation.z = (cd.lieYaw ?? 0) * Math.PI / 180;
+      mesh.position.y += 0.06;
+      mesh.scale.set(CARD.W * k, CARD.H * k * 0.92, 1);
+    } else {
+      const hm = entry.height * 0.55;
+      const hd = Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z);
+      mesh.rotation.x = -Math.atan2(camera.position.y - (pos.y + hm), hd) * 0.45;
+      // Soft grounded contact shadow oval under feet
+      const blob = new THREE.Mesh(
+        new THREE.CircleGeometry(m.headPx * k * 0.44, 18),
+        new THREE.MeshBasicMaterial({ color: '#1b1014', transparent: true, opacity: 0.34, depthWrite: false })
+      );
+      blob.rotation.x = -Math.PI / 2;
+      blob.scale.set(1.0, 0.48, 1);
+      blob.position.set(pos.x, pos.y + 0.015, pos.z);
+      scene.add(blob);
+    }
+    scene.add(mesh);
+  }
+
+  renderer.render(scene, camera);
+  return { ok: true, cards: cards.length };
+};
+window.__gate1Ready = true;
+</script>
+</body>
+</html>

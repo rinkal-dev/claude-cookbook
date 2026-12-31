@@ -22,7 +22,7 @@ from setup_agent import config_hash, environment_payload, provision
 
 RECONNECT_DELAY_S = 2
 NO_CREDENTIALS = (
-    "Add ANTHROPIC_API_KEY=sk-ant-... to video-agent/.env (create a key at platform.claude.com), "
+    "Add ANTHROPIC_API_KEY=sk-ant-... to video_agent/.env (create a key at platform.claude.com), "
     "or run `ant auth login`."
 )
 

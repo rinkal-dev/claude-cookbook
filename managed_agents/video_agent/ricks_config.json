@@ -1,0 +1,36 @@
+{
+  "kit": {
+    "skill_folder": "ricksclips/RicksClips_V1.1_1_skill/RicksClips_Skill_V1.1",
+    "original_install_path": "C:/Users/ushas/Downloads/WTFiction/RicksClips_V1.1_1_skill/RicksClips_Skill_V1.1",
+    "workdir": "ricksclips",
+    "projects_dir": "ricksclips/projects",
+    "character_refs": [
+      "ricksclips/RicksClips_V1.1_2_character_views/RicksClips_Skill_V1.1/templates/vector2d_characters",
+      "ricksclips/RicksClips_V1.1_3_character_sheets/RicksClips_Skill_V1.1/templates/vector2d_characters"
+    ],
+    "sfx_folder": null,
+    "music_folder": null
+  },
+  "skill_exclude": [
+    "*.png",
+    "*.jpg",
+    "*.mp4",
+    "*.mp3",
+    "*.wav",
+    "*.log"
+  ],
+  "agent": {
+    "id": null,
+    "version": null,
+    "name": "Ricks Clips Lead",
+    "model": "claude-opus-5-5"
+  },
+  "crew": {},
+  "environment": {
+    "id": null,
+    "name": "ricksclips-mac"
+  },
+  "skills": [],
+  "session_budget_usd": null,
+  "last_session": null
+}

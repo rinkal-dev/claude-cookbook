@@ -1,0 +1,424 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>S02 v2 Trees & Crowd Fix — 01.10-02.74s / 49f</title>
+  <style>
+    @font-face { font-family: 'Cinzel'; font-weight: 700; src: url('/ep/assets/fonts/Cinzel_700.ttf') format('truetype'); }
+    @font-face { font-family: 'Cinzel'; font-weight: 900; src: url('/ep/assets/fonts/Cinzel_900.ttf') format('truetype'); }
+    @font-face { font-family: 'Fraunces'; font-weight: 700; src: url('/ep/assets/fonts/Fraunces_700.ttf') format('truetype'); }
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #18130f; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script type="module">
+import * as THREE from '/kit/vendor/three.module.js';
+import { initPuppets, svgFor, metrics, CARD } from '/kit/puppets.mjs';
+import * as char2d from '/puppets/char2d.mjs';
+import * as memes from '/puppets/memes.mjs';
+import * as memes2 from '/puppets/memes2.mjs';
+import * as memes3 from '/puppets/memes3.mjs';
+import * as bodies from '/puppets/bodies.mjs';
+import * as cast from '/puppets/cast.mjs';
+import * as castkit from '/puppets/castkit.mjs';
+import * as grips from '/puppets/grips.mjs';
+import * as hairLib from '/puppets/hair_lib.mjs';
+import * as headWear from '/puppets/head_wear.mjs';
+import * as faceGear from '/puppets/face_gear.mjs';
+import * as outfitLib from '/puppets/outfit_lib.mjs';
+import * as marathonSheet from '/puppets/sheets/marathon.mjs';
+import { LIB as motionLIB } from '/motion/library.mjs';
+import * as clothLive from '/motion/cloth_live.mjs';
+import * as m_idle from '/motion/moves/idle.mjs';
+import { build as buildStadiumV4 } from '/ep/sets_v4/stadium_1904_v7_trees_crowd.js';
+import { upgradeMittenHands } from '/ep/cast/fingered_hands.mjs';
+
+const { INK, brush } = char2d;
+const { ell, f1 } = memes;
+
+const brow = (x0, y0, qx, qy, x1, y1, w = 6.6) => brush(x0, y0, qx, qy, x1, y1, w, { bias: 0.45, tip: 0.32 });
+const makePreRaceFace = (px, py, rot, lid = 'oval', bLift = 0, mouthTilt = 0) => (cx, hy) => {
+  const o = [];
+  for (const s of [-1, 1]) {
+    const ex = cx + s * 31, ey = hy - 12;
+    if (lid === 'grit') {
+      o.push(`<path d="M${f1(ex - 11)},${f1(ey - 1)} A11,9 0 0,0 ${f1(ex + 11)},${f1(ey - 1)} Z" fill="${INK}"/>`);
+      o.push(ell(ex + px * 0.7, ey + 2 + py * 0.4, 3.6, 4.2, INK));
+      o.push(brush(ex - s * 14, ey - 2, ex, ey - 4, ex + s * 14, ey - 1, 4.8, { tip: 0.45 }));
+      o.push(brow(ex - s * 15, ey - 18, ex, ey - 18, ex + s * 15, ey - 13, 6.8));
+    } else {
+      o.push(ell(ex + px, ey + py, 7.6, lid === 'alert' ? 10.4 : 9.6, INK));
+      o.push(ell(ex + px - 2.1, ey + py - 2.8, 2.2, 2.5, '#f5eee0'));
+      o.push(brow(ex - s * 14, ey - 19 - bLift, ex, ey - 22 - bLift, ex + s * 14, ey - 18 - bLift * 0.7, 6.4));
+    }
+  }
+  o.push(brush(cx - 11, hy + 41 + mouthTilt, cx, hy + 40, cx + 11, hy + 41 - mouthTilt, 4.8, { tip: 0.45 }));
+  return { over: o, rot };
+};
+
+const PRE_RACE_FACES = {
+  look_course_right:   makePreRaceFace( 5.6, -1.8, -3.5, 'oval',  1,  0.5),
+  look_course_left:    makePreRaceFace(-5.6, -1.6,  3.5, 'oval',  0, -0.5),
+  look_rival_right:    makePreRaceFace( 6.4,  0.6, -4.5, 'alert', 2,  1.0),
+  look_rival_left:     makePreRaceFace(-6.2,  0.8,  4.0, 'oval',  1, -0.8),
+  look_track_low_r:    makePreRaceFace( 4.2,  3.4, -2.5, 'grit', -1,  0.0),
+  look_track_low_l:    makePreRaceFace(-4.4,  3.2,  2.8, 'grit', -1,  0.0),
+  look_horizon_alert:  makePreRaceFace( 4.8, -3.2, -2.0, 'alert', 3,  0.6),
+};
+
+// Richer S01-matched faded 1904 cotton singlet colors (filmic warmth, zero neon!)
+const { O, SKIN } = outfitLib;
+const make1904Runner = (key, bib, singletCol, shortsCol, bibPaper = '#eee2c6') =>
+  O(key, `1904 Runner #${bib}`, 'Sport', 'm', [singletCol, shortsCol, bibPaper], [
+    ['tank', SKIN],
+    ['raceBib', bib, bibPaper],
+    ['sideStripes', 'b', 2],
+    ['belt', 'b', 'none', 0.84],
+  ]);
+
+const RUNNER_OUTFITS = [
+  ['s02_hicks', '20', '#efe4cc', '#8b2c2a'], // Hicks: crisp cream / rich oxblood
+  ['s02_lorz',  '11', '#284573', '#ece0c6'], // Lorz: deep cobalt-navy / cream
+  ['s02_r01',   '4',  '#495a69', '#2e363e'],
+  ['s02_r02',   '7',  '#b04c2c', '#e6dac0'], // richer burnt-rust
+  ['s02_r03',   '14', '#3c6638', '#e5d9bf'], // richer forest-olive
+  ['s02_r04',   '28', '#76455d', '#e4d8c0'],
+  ['s02_r05',   '9',  '#e6dac0', '#334864'],
+  ['s02_r06',   '16', '#355d7a', '#dfd3ba'],
+  ['s02_r07',   '22', '#802b2e', '#e2d6bc'],
+  ['s02_r08',   '3',  '#b08944', '#3a342c'], // antique gold-ochre
+  ['s02_r09',   '19', '#486240', '#e0d4bc'],
+  ['s02_r10',   '25', '#eae0c8', '#2c4266'],
+  ['s02_r11',   '6',  '#7c4d32', '#e4d8be'],
+  ['s02_r12',   '12', '#445e78', '#e5d9c0'],
+  ['s02_r13',   '31', '#9c3e2e', '#dfd3ba'],
+  ['s02_r14',   '18', '#e2d6bc', '#445a3a'],
+  ['s02_r15',   '8',  '#404852', '#ddd1b6'],
+  ['s02_r16',   '24', '#947e4c', '#36332c'],
+];
+for (const [key, bib, a, b] of RUNNER_OUTFITS) make1904Runner(key, bib, a, b);
+
+const mkRunnerSpec = (name, size, outfit, hair, hairCol, extra = {}) => {
+  let sp = headWear.wear({
+    form: 'standard', face: 'standard', views: true, sideFarArm: true, faceShadow: true,
+    name, label: name, size, outfit,
+  }, hair, { col: hairCol, ...(extra.hat || {}) });
+  if (extra.face) sp = faceGear.withFace(sp, { ...extra.face, col: extra.face.col || hairCol });
+  return sp;
+};
+
+const baseCastMap = Object.fromEntries(marathonSheet.CAST.map(sp => [sp.name, sp]));
+const localSpecs = {
+  ...baseCastMap,
+  s02_hicks: mkRunnerSpec('s02_hicks', 'thin', 's02_hicks', 'slickBack', '#38251a', { face: { beard: 'stubble' } }),
+  s02_lorz: mkRunnerSpec('s02_lorz', 'standard', 's02_lorz', 'sidePart', '#482c1a', { face: { stache: 'pencil' } }),
+  s02_carvajal: mkRunnerSpec('s02_carvajal', 'thin', 'grandad', 'curlyCrop', '#281d18', {
+    hat: { hat: 'kepi', hatCol: '#26446e', bandCol: '#e0ae42', brimY: -66 },
+    face: { stache: 'chevron' },
+  }),
+  s02_r01: mkRunnerSpec('s02_r01', 'thin',     's02_r01', 'buzz',       '#3a2a20'),
+  s02_r02: mkRunnerSpec('s02_r02', 'standard', 's02_r02', 'curlyCrop',  '#623c20', { face: { stache: 'chevron' } }),
+  s02_r03: mkRunnerSpec('s02_r03', 'thin',     's02_r03', 'sidePart',   '#281f1a'),
+  s02_r04: mkRunnerSpec('s02_r04', 'standard', 's02_r04', 'cowlick',    '#764e2c', { face: { stache: 'pencil' } }),
+  s02_r05: mkRunnerSpec('s02_r05', 'fat',      's02_r05', 'combOver',   '#5d4939', { face: { stache: 'handlebar' } }),
+  s02_r06: mkRunnerSpec('s02_r06', 'standard', 's02_r06', 'pompadour',  '#39251a'),
+  s02_r07: mkRunnerSpec('s02_r07', 'thin',     's02_r07', 'slickBack',  '#241c18', { face: { stache: 'pencil' } }),
+  s02_r08: mkRunnerSpec('s02_r08', 'standard', 's02_r08', 'bowlCut',    '#785636'),
+  s02_r09: mkRunnerSpec('s02_r09', 'thin',     's02_r09', 'baldTufts',  '#7c6b5d', { face: { stache: 'walrus' } }),
+  s02_r10: mkRunnerSpec('s02_r10', 'standard', 's02_r10', 'sidePart',   '#4a3424'),
+  s02_r11: mkRunnerSpec('s02_r11', 'fat',      's02_r11', 'buzz',       '#32251e', { face: { beard: 'stubble' } }),
+  s02_r12: mkRunnerSpec('s02_r12', 'thin',     's02_r12', 'curlyCrop',  '#4f3420'),
+  s02_r13: mkRunnerSpec('s02_r13', 'standard', 's02_r13', 'cowlick',    '#3a261a', { face: { stache: 'chevron' } }),
+  s02_r14: mkRunnerSpec('s02_r14', 'thin',     's02_r14', 'slickBack',  '#604934'),
+  s02_r15: mkRunnerSpec('s02_r15', 'standard', 's02_r15', 'combOver',   '#3d2d24', { face: { stache: 'pencil' } }),
+  s02_r16: mkRunnerSpec('s02_r16', 'thin',     's02_r16', 'sidePart',   '#76563b'),
+};
+
+const memesMerged = { ...memes, MEMES: { ...memes.MEMES, ...PRE_RACE_FACES } };
+const motion = { LIB: motionLIB, mods: { idle: m_idle }, cloth: clothLive };
+initPuppets({ char2d, memes: memesMerged, memes2, memes3, bodies, cast, castkit, castIndex: localSpecs, grips, motion });
+
+// Slightly higher contrast sunlit-left rim vs warm-shaded-right cheek so runners pop crisply!
+const SKIN_TONES = [
+  ['#fbf0d8', '#e4c494', '#b0885c'],
+  ['#f7e6c4', '#dab582', '#a67b50'],
+  ['#eed4a8', '#cc9c66', '#986a3e'],
+  ['#f9e8cc', '#ddb88c', '#a87e58'],
+  ['#e8c492', '#c0905a', '#8c6036'],
+  ['#f4e0b8', '#d6b280', '#a07850'],
+];
+
+const RUNNERS_DEF = [
+  { who: 's02_carvajal', pos: [-2.22, 0.22, 0], h: 1.63, view: '34',    pose: 'm:idle/B',   mt0: 0.35, face: 'look_course_right',  skin: 2, row: 0, sway:  1 },
+  { who: 's02_r03',      pos: [-1.48, 0.16, 0], h: 1.69, view: '34',    pose: 'm:idle/A',   mt0: 0.10, face: 'look_horizon_alert', skin: 0, row: 0, sway: -1 },
+  { who: 's02_hicks',    pos: [-0.74, 0.04, 0], h: 1.71, view: 'front', pose: 'm:idle/A',   mt0: 0.55, face: 'look_track_low_r',   skin: 1, row: 0, sway:  1 },
+  { who: 's02_r01',      pos: [ 0.00, 0.18, 0], h: 1.67, view: '34',    pose: 'stand',      mt0: 0.22, face: 'look_rival_left',    skin: 3, row: 0, sway: -1 },
+  { who: 's02_lorz',     pos: [ 0.74, 0.06, 0], h: 1.74, view: '34',    pose: 'hands_hips', mt0: 0.48, face: 'look_rival_right',   skin: 0, row: 0, sway:  1 },
+  { who: 's02_r02',      pos: [ 1.50, 0.18, 0], h: 1.70, view: 'front', pose: 'm:idle/B',   mt0: 0.74, face: 'look_course_left',   skin: 4, row: 0, sway: -1 },
+  { who: 's02_r07',      pos: [ 2.24, 0.26, 0], h: 1.66, view: '34',    pose: 'm:idle/A',   mt0: 0.05, face: 'look_track_low_l',   skin: 5, row: 0, sway:  1 },
+
+  { who: 's02_r04',      pos: [-1.86, 0.96, 0], h: 1.73, view: 'front', pose: 'm:idle/A',   mt0: 0.62, face: 'look_course_right',  skin: 1, row: 1, sway: -1 },
+  { who: 's02_r05',      pos: [-1.12, 0.92, 0], h: 1.76, view: '34',    pose: 'stand',      mt0: 0.18, face: 'look_track_low_r',   skin: 3, row: 1, sway:  1 },
+  { who: 's02_r06',      pos: [-0.38, 0.88, 0], h: 1.71, view: '34',    pose: 'm:idle/B',   mt0: 0.82, face: 'look_horizon_alert', skin: 0, row: 1, sway: -1 },
+  { who: 's02_r08',      pos: [ 0.36, 0.94, 0], h: 1.68, view: 'front', pose: 'm:idle/A',   mt0: 0.40, face: 'look_course_left',   skin: 2, row: 1, sway:  1 },
+  { who: 's02_r09',      pos: [ 1.12, 0.90, 0], h: 1.75, view: '34',    pose: 'stand',      mt0: 0.12, face: 'look_rival_left',    skin: 5, row: 1, sway: -1 },
+  { who: 's02_r10',      pos: [ 1.88, 0.98, 0], h: 1.72, view: 'front', pose: 'm:idle/B',   mt0: 0.66, face: 'look_course_right',  skin: 1, row: 1, sway:  1 },
+
+  { who: 's02_r11',      pos: [-2.08, 1.78, 0], h: 1.75, view: 'front', pose: 'm:idle/A',   mt0: 0.28, face: 'look_track_low_l',   skin: 4, row: 2, sway:  1 },
+  { who: 's02_r12',      pos: [-1.32, 1.72, 0], h: 1.69, view: '34',    pose: 'm:idle/A',   mt0: 0.54, face: 'look_rival_right',   skin: 0, row: 2, sway: -1 },
+  { who: 's02_r13',      pos: [-0.54, 1.80, 0], h: 1.73, view: 'front', pose: 'm:idle/B',   mt0: 0.08, face: 'look_horizon_alert', skin: 2, row: 2, sway:  1 },
+  { who: 's02_r14',      pos: [ 0.22, 1.74, 0], h: 1.70, view: '34',    pose: 'stand',      mt0: 0.72, face: 'look_course_left',   skin: 3, row: 2, sway: -1 },
+  { who: 's02_r15',      pos: [ 0.98, 1.82, 0], h: 1.74, view: '34',    pose: 'm:idle/A',   mt0: 0.32, face: 'look_track_low_r',   skin: 5, row: 2, sway:  1 },
+  { who: 's02_r16',      pos: [ 1.76, 1.76, 0], h: 1.69, view: 'front', pose: 'm:idle/B',   mt0: 0.90, face: 'look_course_right',  skin: 1, row: 2, sway: -1 },
+];
+
+const B2T = p => new THREE.Vector3(p[0], p[2], -p[1]);
+let svgSeq = 0;
+function scopeSvgIds(svg, pfx) {
+  const ids = new Set([...svg.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+  if (!ids.size) return svg;
+  let out = svg;
+  for (const id of ids) {
+    const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out
+      .replace(new RegExp(`\\bid="${esc}"`, 'g'), `id="${pfx}${id}"`)
+      .replace(new RegExp(`url\\(#${esc}\\)`, 'g'), `url(#${pfx}${id})`)
+      .replace(new RegExp(`href="#${esc}"`, 'g'), `href="#${pfx}${id}"`);
+  }
+  return out;
+}
+function applyWarmSunlitSkin(svg, [hi, mid, sh]) {
+  return svg.replace(
+    /<stop offset="0" stop-color="#ffffff"\/><stop offset="\.5" stop-color="#ffffff"\/><stop offset="1" stop-color="#ffffff"\/>/g,
+    `<stop offset="0" stop-color="${hi}"/><stop offset=".52" stop-color="${mid}"/><stop offset="1" stop-color="${sh}"/>`
+  );
+}
+function svgToTexture(svg, scale = 1.65) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = Math.round(CARD.W * scale); c.height = Math.round(CARD.H * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.anisotropy = 8;
+      resolve(tex);
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+}
+
+let cachedAoTex = null;
+function getAoTex() {
+  if (cachedAoTex) return cachedAoTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+  gr.addColorStop(0.0, 'rgba(18,12,8,0.96)'); gr.addColorStop(0.5, 'rgba(26,18,12,0.58)'); gr.addColorStop(1.0, 'rgba(26,18,12,0.0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  cachedAoTex = new THREE.CanvasTexture(c);
+  return cachedAoTex;
+}
+
+function addTrackDustMotes(scene) {
+  const n = 110; const pos = new Float32Array(n * 3); const phases = new Float32Array(n);
+  let seed = 404; const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < n; i++) {
+    pos[i * 3 + 0] = (rand() - 0.5) * 9.2; pos[i * 3 + 1] = 0.25 + rand() * 3.0; pos[i * 3 + 2] = -6.0 + rand() * 11.0;
+    phases[i] = rand() * Math.PI * 2;
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(16, 16, 2, 16, 16, 15);
+  gr.addColorStop(0, 'rgba(255,232,184,0.68)'); gr.addColorStop(1, 'rgba(255,232,184,0.0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({
+    map: new THREE.CanvasTexture(c), size: 0.075, transparent: true, opacity: 0.34, depthWrite: false, color: '#f8dca6',
+  }));
+  scene.add(pts);
+  return { pts, basePos: pos.slice(), phases };
+}
+
+function collectActiveAssetsAudit(scene) {
+  const counts = new Map();
+  const addSrc = (src, slot) => {
+    if (!src) return;
+    const k = `${slot}::${src}`;
+    counts.set(k, (counts.get(k) || 0) + 1);
+  };
+  if (scene.environment?.userData?.sourcePath) addSrc(scene.environment.userData.sourcePath, 'scene.environment');
+  scene.traverse(obj => {
+    if (!obj.isMesh || !obj.visible) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      if (!mat) continue;
+      for (const slot of ['map', 'roughnessMap', 'normalMap', 'metalnessMap']) {
+        const sp = mat[slot]?.userData?.sourcePath;
+        if (sp) addSrc(sp, slot);
+      }
+    }
+  });
+  return [...counts.entries()].map(([k, meshes]) => {
+    const [slot, path] = k.split('::');
+    return { slot, path, meshes };
+  }).sort((a, b) => a.path.localeCompare(b.path) || a.slot.localeCompare(b.slot));
+}
+
+let state = null;
+const W = 720, H = 1280;
+
+window.initS02V4 = async () => {
+  await Promise.all([document.fonts.load('900 62px Cinzel'), document.fonts.load('700 28px Fraunces')]);
+  await document.fonts.ready;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.setSize(W, H, false);
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const stad = await buildStadiumV4(THREE, scene, renderer);
+  renderer.shadowMap.needsUpdate = true;
+  const dust = addTrackDustMotes(scene);
+
+  const shDir = new THREE.Vector2(11.5, -3.2).normalize();
+  const shYaw = Math.atan2(-shDir.x, -shDir.y);
+
+  const planeGeo = new THREE.PlaneGeometry(1, 1);
+  planeGeo.translate(0, 0.5 - (CARD.H - CARD.GY) / CARD.H, 0);
+  const sTex = getAoTex();
+  // Crisp warm sunlit rim pop on front row vs slight natural depth falloff behind
+  const ROW_TINTS = ['#faf0dc', '#ecdec2', '#dcd0b4'];
+
+  const cards = [];
+  for (const cd of RUNNERS_DEF) {
+    const entry = { puppet: 'cast:' + cd.who, height: cd.h };
+    const m = metrics(entry); const k = entry.height / m.px;
+    let svg = svgFor(entry, {
+      view: cd.view, dir: 1, pose: cd.pose, face: cd.face,
+      mouth: 'closed', blink: false, mt: cd.mt0 ?? 0, lit: true,
+    });
+    svg = applyWarmSunlitSkin(svg, SKIN_TONES[cd.skin]);
+    svg = upgradeMittenHands(svg, { pose: 'open', scale: 1.0 });
+    svg = scopeSvgIds(svg, `s02v4_${++svgSeq}_`);
+    const tex = await svgToTexture(svg, 1.65);
+
+    const mesh = new THREE.Mesh(
+      planeGeo,
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, color: new THREE.Color(ROW_TINTS[cd.row]) })
+    );
+    const pos = B2T(cd.pos);
+    mesh.position.copy(pos); mesh.scale.set(CARD.W * k, CARD.H * k, 1); mesh.rotation.order = 'YXZ';
+    scene.add(mesh);
+
+    // Open warm-airy contact AO & directional ground shadows (no crushed black blobs!)
+    const ao = new THREE.Mesh(
+      new THREE.PlaneGeometry(m.headPx * k * 1.24, m.headPx * k * 0.50),
+      new THREE.MeshBasicMaterial({ map: sTex, transparent: true, opacity: 0.56, depthWrite: false })
+    );
+    ao.rotation.x = -Math.PI / 2; ao.position.set(pos.x, pos.y + 0.014, pos.z); scene.add(ao);
+
+    const shLen = entry.height * 1.42;
+    const sh = new THREE.Mesh(
+      new THREE.PlaneGeometry(m.headPx * k * 0.86, shLen),
+      new THREE.MeshBasicMaterial({ map: sTex, transparent: true, opacity: 0.28, depthWrite: false })
+    );
+    sh.rotation.order = 'YXZ'; sh.rotation.set(-Math.PI / 2, shYaw, 0);
+    sh.position.set(pos.x + shDir.x * shLen * 0.44, pos.y + 0.010, pos.z + shDir.y * shLen * 0.44);
+    scene.add(sh);
+
+    cards.push({ mesh, pos, baseSy: CARD.H * k, phase: cd.pos[0] * 1.7 + cd.mt0 * 6.0, sway: cd.sway });
+  }
+
+  const camera = new THREE.PerspectiveCamera(2 * Math.atan(18 / 23) * 180 / Math.PI, W / H, 0.08, 240);
+  state = { renderer, scene, camera, stad, cards, dust };
+  const activeAssets = collectActiveAssetsAudit(scene);
+  return {
+    ok: true,
+    fontAudit: { cinzel900: document.fonts.check('900 62px Cinzel'), fraunces700: document.fonts.check('700 28px Fraunces') },
+    runners: cards.length,
+    crowdCount: stad.crowdAnim.length,
+    envIntensity: scene.environmentIntensity,
+    activeAssets,
+  };
+};
+
+function qBez(p0, p1, p2, t) {
+  const u = 1 - t;
+  return [
+    u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0],
+    u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1],
+    u * u * p0[2] + 2 * u * t * p1[2] + t * t * p2[2],
+  ];
+}
+const easeInOutSine = x => -(Math.cos(Math.PI * x) - 1) / 2;
+
+window.renderS02V4At = (t) => {
+  const { renderer, scene, camera, stad, cards, dust } = state;
+  const p = easeInOutSine(t);
+  const timeS = t * (49 / 30);
+
+  const camB = qBez([-3.10, -7.25, 1.54], [-0.10, -7.85, 1.72], [2.75, -8.35, 2.38], p);
+  const aimB = qBez([0.15, 1.45, 1.38],   [0.00, 1.95, 1.44],  [-0.12, 2.55, 1.52], p);
+  camera.fov = (2 * Math.atan(18 / 23) * 180 / Math.PI) * (1 - p) + (2 * Math.atan(18 / 22) * 180 / Math.PI) * p;
+  camera.updateProjectionMatrix();
+  camera.position.copy(B2T(camB)); camera.lookAt(B2T(aimB)); camera.updateMatrixWorld(true);
+
+  for (const c of cards) {
+    const faceYaw = Math.atan2(camera.position.x - c.pos.x, camera.position.z - c.pos.z);
+    c.mesh.rotation.y = faceYaw + Math.sin(timeS * 1.9 + c.phase) * 0.08;
+    c.mesh.rotation.z = Math.sin(timeS * 2.6 + c.phase) * 0.018 * c.sway;
+    c.mesh.scale.y = c.baseSy * (1.0 + Math.sin(timeS * 3.8 + c.phase) * 0.014);
+  }
+  for (const sp of stad.crowdAnim) {
+    sp.g.position.y = sp.baseY + Math.max(0, Math.sin(timeS * 4.5 + sp.phase)) * sp.cheerAmp;
+    for (const a of sp.animArms) a.piv.rotation.z = a.baseRz + Math.sin(timeS * a.spd + a.phase) * 0.25;
+  }
+  for (const fl of stad.flagMeshes) fl.rotation.y = Math.sin(timeS * 5.2) * 0.14;
+  // Subtle natural breeze sway across instanced branching tree canopies!
+  if (stad.treeSway) {
+    for (const tw of stad.treeSway) {
+      tw.grp.rotation.z = Math.sin(timeS * 2.1 + tw.phase) * tw.amp;
+      tw.grp.rotation.x = Math.cos(timeS * 1.6 + tw.phase * 1.3) * tw.amp * 0.55;
+    }
+  }
+  // Subtle live cloth wind ripple across weathered sagging banner (zero stiff board!)
+  if (stad.bannerMesh?.userData?.basePos) {
+    const bp = stad.bannerMesh.userData.basePos;
+    const attr = stad.bannerMesh.geometry.attributes.position;
+    for (let i = 0; i < attr.count; i++) {
+      const vx = bp[i * 3 + 0], vy = bp[i * 3 + 1];
+      const u = vx / 3.44;
+      const pin = 1 - Math.pow(Math.abs(u), 3.0);
+      attr.setZ(i, Math.sin(vx * 1.65 - timeS * 3.8) * 0.062 * pin + Math.cos(vy * 3.8 + vx * 0.9) * 0.022 * pin);
+    }
+    attr.needsUpdate = true;
+    stad.bannerMesh.geometry.computeVertexNormals();
+  }
+  stad.triMeshes.forEach((tri, idx) => { tri.rotation.z = Math.sin(timeS * 4.6 + idx * 0.55) * 0.08; });
+
+  const pa = dust.pts.geometry.attributes.position.array;
+  for (let i = 0; i < dust.phases.length; i++) {
+    const ph = dust.phases[i];
+    pa[i * 3 + 0] = dust.basePos[i * 3 + 0] + timeS * 0.28 + Math.sin(timeS * 1.4 + ph) * 0.06;
+    pa[i * 3 + 1] = dust.basePos[i * 3 + 1] + Math.sin(timeS * 1.1 + ph * 1.3) * 0.05;
+  }
+  dust.pts.geometry.attributes.position.needsUpdate = true;
+
+  renderer.render(scene, camera);
+  return { p };
+};
+
+window.__s02v4Ready = true;
+</script>
+</body>
+</html>

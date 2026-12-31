@@ -13,12 +13,20 @@ CONFIG_PATH = ROOT / "agent_config.json"
 SKILL_API_KEYS = ("type", "skill_id", "version")
 
 
+def use_config(path: Path) -> None:
+    """Point load_config/save_config at another config file (e.g. ricks_config.json)."""
+    global CONFIG_PATH
+    CONFIG_PATH = path.resolve()
+
+
 def load_config() -> dict[str, Any]:
     return json.loads(CONFIG_PATH.read_text())
 
 
 def save_config(cfg: dict[str, Any]) -> None:
-    CONFIG_PATH.write_text(json.dumps(cfg, indent=2) + "\n")
+    """Keys ending in _abs are derived at load time and never saved."""
+    saved = {k: v for k, v in cfg.items() if not k.endswith("_abs")}
+    CONFIG_PATH.write_text(json.dumps(saved, indent=2) + "\n")
 
 
 def skills_for_api(cfg: dict[str, Any]) -> list[dict[str, str]]:

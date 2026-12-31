@@ -1,0 +1,92 @@
+{
+  "preset_name": "house_style_global_look_v2",
+  "version": "2.0.0",
+  "mode": "shared_reusable_global_preset_non_destructive",
+  "extends": "projects/references/LOOK_PRESET_TEMPLATE.json",
+  "episode_override_path": "projects/<episode>/LOOK_PRESET.json",
+  "asset_index": "projects/references/SHARED_ASSET_INDEX.json",
+  "playbook": "projects/references/MASTER_STYLE_PLAYBOOK.md",
+  "locomotion_spec": "projects/references/LOCOMOTION_SPEC.md",
+  "reference_targets": {
+    "hit_mean_y": 0.409,
+    "hit_mean_sat": 0.429,
+    "hit_sat_p90_cap": 0.731,
+    "hit_mean_edge_density": 0.144,
+    "hit_mean_p1_black_floor": 0.072,
+    "hit_mean_vignette": 0.887,
+    "hit_mean_duration_s": 67.4
+  },
+  "global_caps": {
+    "hdri_strength_cap": 0.45,
+    "hdri_default_intensity": 0.42,
+    "world_saturation_cap": 0.48,
+    "accent_saturation_cap": 0.78,
+    "shadow_black_floor_p1": 0.07,
+    "vignette_corner_to_center": 0.84,
+    "tone_mapping": "ACESFilmic",
+    "exposure": 0.98,
+    "debug_labels": false,
+    "burned_in_captions": false,
+    "scope_svg_ids_required": true
+  },
+  "character_integration": {
+    "card_material": "MeshBasicMaterial",
+    "face_shadow_default": true,
+    "face_shadow_exceptions": ["organizer_baseline_kf1_kf6"],
+    "ambient_card_tint_strength": 0.08,
+    "chapter_card_tints": {
+      "afternoon_warm": "#fffaf2",
+      "shade_cool": "#eef2fa",
+      "golden_dusk": "#ffecd0",
+      "indoor_desk": "#fff7ea"
+    },
+    "unified_crowd_palette": true,
+    "forbid_baked_text_memes": true,
+    "hat_brim_clearance_overrides": {
+      "bowler": { "brimY": -64, "crownHeight": 56 },
+      "kepi": { "brimY": -66, "peakLen": 28 },
+      "boater": { "brimY": -60 }
+    },
+    "glasses_clearance": {
+      "roundGlasses": { "cy": -9, "r": 20 }
+    }
+  },
+  "shadows_and_grounding": {
+    "sun_shadow_map_size": 2048,
+    "shadow_type": "PCFSoftShadowMap",
+    "contact_ao_foot_oval": { "enabled": true, "opacity": 0.34, "scale_with_foot_lift": true },
+    "directional_card_shadow_plane": { "enabled": true, "opacity": 0.22, "match_sun_vector": true },
+    "prop_base_ao_skirt": { "enabled": true, "opacity": 0.26, "targets": ["well", "crate", "pavilion", "bleachers", "tree_trunks", "car_wheels"] }
+  },
+  "sky_clouds_and_haze": {
+    "match_sky_dome_to_hdri": true,
+    "cloud_style": "layered_soft_cumulus_with_warm_tops_and_perspective_streaks",
+    "forbid_flat_opaque_oval_clouds": true,
+    "cloud_alpha_feather": true,
+    "depth_bands": ["crisp_foreground", "clear_midground_characters", "hazed_far_background"],
+    "fog_matches_horizon_tint": true
+  },
+  "allowlist_surfaces": {
+    "vintage_touring_car": { "enabled": true, "roughness": 0.32, "metalness": 0.22, "env_cap": 0.45, "bevel_edges": true },
+    "glass_bottles_and_water": { "enabled": true, "material": "MeshPhysicalMaterial", "roughness": 0.12, "clearcoat": 1.0, "clearcoatRoughness": 0.06, "env_cap": 0.45 },
+    "brushed_brass_and_iron": { "enabled": true, "pbr_key": "metal_plate", "metalness_range": [0.60, 0.72], "roughness_range": [0.28, 0.46], "env_cap": 0.45 },
+    "stone_well_masonry": { "enabled": true, "pbr_key": "rock_wall_13", "roughness": 0.90, "normal_scale": 1.25, "require_coping_and_ao_skirt": true },
+    "brick_pavilion": { "enabled": true, "pbr_key": "mixed_brick_wall", "roughness": 0.90, "target_repeat_per_10m": [2.6, 1.3], "normal_scale": 1.05 },
+    "dirt_gravel_road": { "enabled": true, "pbr_key": "gravelly_sand", "roughness": 0.94, "add_wheel_ruts_and_edge_tufts": true },
+    "grass_meadow": { "enabled": true, "pbr_key": "leafy_grass", "roughness": 0.96, "add_3d_tufts_near_edges": true },
+    "wood_planks_and_crates": { "enabled": true, "pbr_key": "weathered_brown_planks", "roughness_range": [0.72, 0.88], "bevel_edges": true },
+    "tree_bark": { "enabled": true, "pbr_key": "bark_brown_02", "roughness": 0.94, "clustered_foliage_required": true }
+  },
+  "isolation_rules": {
+    "no_duplicate_shared_packs": true,
+    "versioned_render_subfolders": true,
+    "strictly_read_only": [
+      "RicksClips_V1.1_1_skill/",
+      "RicksClips_V1.1_2_character_views/",
+      "RicksClips_V1.1_3_character_sheets/",
+      "Music/",
+      "SFX/",
+      "projects/references/refs/"
+    ]
+  }
+}

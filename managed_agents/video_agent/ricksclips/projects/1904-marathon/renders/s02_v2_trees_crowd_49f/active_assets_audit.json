@@ -1,0 +1,122 @@
+{
+  "ok": true,
+  "fontAudit": {
+    "cinzel900": true,
+    "fraunces700": true
+  },
+  "runners": 19,
+  "crowdCount": 686,
+  "envIntensity": 0.45,
+  "activeAssets": [
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/hdris/lonely_road_afternoon_puresky_1k.hdr",
+      "meshes": 1
+    },
+    {
+      "slot": "scene.environment",
+      "path": "projects/1904-marathon/assets/look_light/hdris/lonely_road_afternoon_puresky_1k.hdr",
+      "meshes": 1
+    },
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/textures/brick_wall__mixed_brick_wall/mixed_brick_wall_diffuse_1k.jpg",
+      "meshes": 1
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/brick_wall__mixed_brick_wall/mixed_brick_wall_nor_gl_1k.jpg",
+      "meshes": 1
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/brick_wall__mixed_brick_wall/mixed_brick_wall_rough_1k.jpg",
+      "meshes": 1
+    },
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/textures/dirt_road__gravelly_sand/gravelly_sand_diffuse_1k.jpg",
+      "meshes": 3
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/dirt_road__gravelly_sand/gravelly_sand_nor_gl_1k.jpg",
+      "meshes": 3
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/dirt_road__gravelly_sand/gravelly_sand_rough_1k.jpg",
+      "meshes": 3
+    },
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/textures/grass_meadow__leafy_grass/leafy_grass_diffuse_1k.jpg",
+      "meshes": 1
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/grass_meadow__leafy_grass/leafy_grass_nor_gl_1k.jpg",
+      "meshes": 1
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/grass_meadow__leafy_grass/leafy_grass_rough_1k.jpg",
+      "meshes": 1
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/metal_brass__metal_plate/metal_plate_nor_gl_1k.jpg",
+      "meshes": 66
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/metal_brass__metal_plate/metal_plate_rough_1k.jpg",
+      "meshes": 66
+    },
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/textures/stone_cobble__rock_wall_13/rock_wall_13_diffuse_1k.jpg",
+      "meshes": 88
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/stone_cobble__rock_wall_13/rock_wall_13_nor_gl_1k.jpg",
+      "meshes": 88
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/stone_cobble__rock_wall_13/rock_wall_13_rough_1k.jpg",
+      "meshes": 88
+    },
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/textures/tree_bark__bark_brown_02/bark_brown_02_diffuse_1k.jpg",
+      "meshes": 544
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/tree_bark__bark_brown_02/bark_brown_02_nor_gl_1k.jpg",
+      "meshes": 544
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/tree_bark__bark_brown_02/bark_brown_02_rough_1k.jpg",
+      "meshes": 544
+    },
+    {
+      "slot": "map",
+      "path": "projects/1904-marathon/assets/look_light/textures/wood_planks__weathered_brown_planks/weathered_brown_planks_diffuse_1k.jpg",
+      "meshes": 312
+    },
+    {
+      "slot": "normalMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/wood_planks__weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg",
+      "meshes": 312
+    },
+    {
+      "slot": "roughnessMap",
+      "path": "projects/1904-marathon/assets/look_light/textures/wood_planks__weathered_brown_planks/weathered_brown_planks_rough_1k.jpg",
+      "meshes": 312
+    }
+  ]
+}

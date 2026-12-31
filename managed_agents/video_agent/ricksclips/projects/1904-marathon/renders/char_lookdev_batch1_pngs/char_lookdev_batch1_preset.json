@@ -1,0 +1,72 @@
+{
+  "preset_id": "char_lookdev_batch1_v2",
+  "episode": "1904-marathon",
+  "output_mode": "static_png_only",
+  "video_renders": 0,
+  "costume_policy": "ALL 3 Batch 1 characters dressed as authentic 1904 Olympic marathon runners (singlets, bibs, running shorts, lace-up marathon shoes). Zero suits, vests, ties, or coats.",
+  "reference_videos_studied": [
+    "projects/references/sheets/hit_Why_He_Drilled_a_Hole_In_The_Train_1080p.jpg",
+    "projects/references/sheets/hit_Why_He_Stopped_the_Manhole_Rescue_1080p.jpg",
+    "projects/references/sheets/hit_Why_Perfect_Railroads_Don_t_Work_1080p.jpg"
+  ],
+  "missing_attachment_note": "image_47a54c.jpg, image_47a546.jpg, and image_479686.jpg were not present in the message attachment payload or workspace; built from prior Batch 1 PNGs and the 3 local reference contact sheets.",
+  "lighting_and_shading": {
+    "key_light_dir": [-0.65, -0.75],
+    "skin_gradient": {
+      "highlight_cream": "#f0e1c4",
+      "mid_cream": "#e2cba5",
+      "core_shadow": "#b09068",
+      "forehead_hairline_shadow": "rgba(84,62,44,0.34) linear falloff under fringe",
+      "brow_eye_socket_ao": "rgba(116,88,64,0.20) soft radial under brows",
+      "cheekbone_highlight": "rgba(255,246,220,0.32) upper-left lit cheek"
+    },
+    "ink_outline": {
+      "primary": "#45342a",
+      "note": "Soft warm sepia-charcoal contour (no harsh #000000 ink or chalky #FFFFFF face)"
+    },
+    "wrap_and_bounce": {
+      "rim_light": "rgba(255,244,214,0.68) upper-left contour",
+      "meadow_ground_bounce": "rgba(116,138,68,0.22) lower jaw & rgba(104,132,58,0.22) lower hem",
+      "optical_softness_blend": "half-res bilinear 0.22 + screen halation 0.035"
+    },
+    "hands": "Clean anatomical relaxed rounded palm + inward thumb + 4 curved fingers with short sepia crease lines (replaces pinched claw hands)."
+  },
+  "facial_hair_policy": {
+    "gambler_trimmed_stubble_owner": "gambler",
+    "style_id": "stubble_2_to_3_day_v1",
+    "description": "Close-cropped 2–3 day trimmed stubble along jawline, chin, and upper lip (soft tint + ~240 short 1.6-2.7px ticks, leaving mouth/smirk crisp). Overgrown full beard REMOVED completely.",
+    "full_beard_policy": "STRICTLY REMOVED AND EXCLUDED from all marathon runners including the gold medal winner (Thomas Hicks) and Archetype C.",
+    "STRICTLY_EXCLUDED_FROM": [
+      "thomas_hicks_gold_medal_winner",
+      "runner9_well",
+      "archetype_c"
+    ]
+  },
+  "characters": {
+    "batch1_01_runner9_well": {
+      "role": "Water-well / Runner #9",
+      "bib": "9",
+      "face_shape": "rounder egg (152x136), closer tired eyes (±41), effort sweat drop",
+      "hair": "sculpted_1904_short_crop (#5a3d29 chestnut)",
+      "facial_hair": "none",
+      "outfit": "navy-slate jersey singlet (#435e80), cream stripes/shorts (#dfd2b8), bib #9 w/ 4 brass pins, lace-up running shoes"
+    },
+    "batch1_02_gambler": {
+      "role": "The Gambler Runner (2–3 day trimmed stubble owner)",
+      "bib": "17",
+      "face_shape": "taller narrower egg (144x144), wider half-lidded eyes (±46), asymmetric cocked brow, subtle nose/cheek flush, wry smirk",
+      "hair": "tousled_side_part_forelock (#3b281c dark espresso)",
+      "facial_hair": "stubble_2_to_3_day_v1 (EXCLUSIVE OWNER — zero full beard)",
+      "outfit": "faded maroon-brick jersey singlet (#7d3c36), charcoal double side stripes, olive-charcoal cotton shorts (#48483e), slightly crooked bib #17 w/ faint dusty splash, lace-up shoes"
+    },
+    "batch1_03_archetype_c": {
+      "role": "Archetype C Runner (clean-shaven club runner)",
+      "bib": "23",
+      "face_shape": "broader sturdy jaw egg (158x132), wide calm alert eyes (±49), straight brows, clean-shaven",
+      "hair": "brushed_up_sandy_auburn_quiff (#8a5c36 w/ crisp side part)",
+      "facial_hair": "none (clean-shaven; stubble & full beard EXCLUDED)",
+      "outfit": "forest-sage club singlet (#4f6d52) w/ cream diagonal sash, slate shorts (#565c60), crisp bib #23, lace-up shoes"
+    }
+  },
+  "standing_env_standard": "projects/1904-marathon/STANDING_ENV_STANDARD.md"
+}

@@ -88,6 +88,30 @@ scripts). The next `./make-video` run uploads it and attaches it to the agent.
 `source` is local metadata only. `register_skills.py` uses it to decide between a new skill and a new version,
 and it is removed before the API call. A session can have at most 500 skills.
 
+## External skill kits with a crew (RicksClips)
+
+For a large skill kit with its own crew of sub-agents (`agents/*.md`), such as RicksClips. The kit,
+its character packs and the film projects live in `ricksclips/` (git-ignored, 729 MB); the agents think at
+Anthropic and every tool call runs on your Mac, so Blender, three.js, sounds and the character
+images work as they are. Paths and ids live in `ricks_config.json`.
+
+```bash
+ant auth login                                    # or set ANTHROPIC_API_KEY
+# 1. Upload the kit as a private skill (images/media are left out by `skill_exclude`; 10.3 MB)
+python register_skills.py --config ricks_config.json \
+  --skills-dir ricksclips/RicksClips_V1.1_1_skill/RicksClips_Skill_V1.1
+# 2. Self-hosted environment + 16 crew agents + the lead (multiagent, workflows on)
+python setup_crew.py                              # --dry-run to preview
+# 3. In another terminal, keep the worker running (environment key from the Console)
+ANTHROPIC_ENVIRONMENT_KEY=... python crew_worker.py
+# 4. Make a film, gate by gate
+python crew_film.py start "the 1904 Olympic marathon" --budget-usd 150
+python crew_film.py reply "OK"                    # or your notes
+```
+
+Every film session needs a budget: crew threads and workflow runs all spend tokens. To turn
+workflow runs off, set `"workflows": {"type": "disabled"}` in `setup_crew.lead_payload`.
+
 ## Environment & networking
 
 `agent_config.json → environment` defaults to `limited` networking with `allow_package_managers: true`. Only

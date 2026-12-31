@@ -1,0 +1,746 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Batch 1 v2 — 1904 Olympic Marathon Runners Look-Dev (Static PNGs Only)</title>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #cfc9b8; }
+    canvas { display: block; width: 1080px; height: 1350px; }
+  </style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1350"></canvas>
+<script type="module">
+// Isolated static PNG look-dev page (Batch 1 v2) — zero video renders, zero edits to locked templates!
+// ALL 3 are dressed as 1904 Olympic marathon runners (NO suits, vests, ties, or coats!).
+// Beard policy: Gambler ONLY wears 2–3 day trimmed stubble (NO overgrown full beard anywhere!).
+const W = 1080, H = 1350;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+const INK = '#45342a';        // Soft warm sepia-charcoal contour (no harsh #000000!)
+const SKIN_HI = '#f0e1c4';    // Warm afternoon cream (no chalky #FFFFFF!)
+const SKIN_MID = '#e2cba5';
+const SKIN_SH = '#c0a179';
+
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+function makeWeavePattern(kind, baseCol, darkCol, lightCol) {
+  const S = 64, p = document.createElement('canvas'); p.width = p.height = S;
+  const g = p.getContext('2d');
+  g.fillStyle = baseCol; g.fillRect(0, 0, S, S);
+  const r = rng(kind === 'jersey' ? 11 : kind === 'cotton' ? 37 : 71);
+  if (kind === 'jersey') {
+    g.strokeStyle = lightCol; g.lineWidth = 1; g.globalAlpha = 0.22;
+    for (let x = 0; x < S; x += 4) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, S); g.stroke(); }
+    g.strokeStyle = darkCol; g.globalAlpha = 0.16;
+    for (let y = 0; y < S; y += 6) { g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
+  } else if (kind === 'cotton') {
+    g.lineWidth = 1.0; g.globalAlpha = 0.18;
+    for (let x = 0; x < S; x += 5) { g.strokeStyle = lightCol; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, S); g.stroke(); }
+    for (let y = 0; y < S; y += 5) { g.strokeStyle = darkCol; g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
+  } else {
+    // Wrinkled cotton-paper bib grain
+    for (let i = 0; i < 180; i++) {
+      g.fillStyle = r() > 0.5 ? lightCol : darkCol; g.globalAlpha = 0.10 + r() * 0.12;
+      g.fillRect(r() * S, r() * S, 1.5 + r() * 3.5, 1.1);
+    }
+  }
+  for (let i = 0; i < 200; i++) {
+    g.fillStyle = r() > 0.5 ? lightCol : darkCol;
+    g.globalAlpha = 0.08 + r() * 0.10;
+    g.fillRect(r() * S, r() * S, 1.5, 1.5);
+  }
+  g.globalAlpha = 1;
+  return ctx.createPattern(p, 'repeat');
+}
+
+function drawBackdrop(groundY, seed) {
+  const r = rng(seed);
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0.00, '#c6d5de');
+  bg.addColorStop(0.46, '#dbe0d6');
+  bg.addColorStop(0.76, '#dad5c2');
+  bg.addColorStop(0.84, '#b8c49a');
+  bg.addColorStop(1.00, '#869e5c');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  // Soft upper-left afternoon sun glow
+  const sun = ctx.createRadialGradient(165, 130, 20, 165, 130, 640);
+  sun.addColorStop(0.0, 'rgba(255,244,210,0.44)');
+  sun.addColorStop(0.45, 'rgba(255,232,184,0.14)');
+  sun.addColorStop(1.0, 'rgba(255,226,170,0.0)');
+  ctx.fillStyle = sun; ctx.fillRect(0, 0, W, H);
+
+  // Continuous velvety meadow ground band matching standing S01b standard
+  const turf = ctx.createLinearGradient(0, groundY - 40, 0, H);
+  turf.addColorStop(0.0, '#789c44');
+  turf.addColorStop(0.30, '#628a30');
+  turf.addColorStop(1.0, '#4f7425');
+  ctx.fillStyle = turf;
+  ctx.beginPath(); ctx.moveTo(0, groundY - 26);
+  ctx.quadraticCurveTo(W * 0.5, groundY - 44, W, groundY - 22);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+  // Seamless atmospheric haze feather into sky (zero hard stripe)
+  const hFeather = ctx.createLinearGradient(0, groundY - 84, 0, groundY + 14);
+  hFeather.addColorStop(0.0, 'rgba(218,216,198,0.0)');
+  hFeather.addColorStop(0.56, 'rgba(218,216,198,0.56)');
+  hFeather.addColorStop(1.0, 'rgba(120,156,68,0.0)');
+  ctx.fillStyle = hFeather; ctx.fillRect(0, groundY - 84, W, 98);
+
+  // Whisper of velvety meadow strokes
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 680; i++) {
+    const x = r() * W, y = groundY - 20 + Math.pow(r(), 0.72) * (H - groundY + 24);
+    const len = 10 + ((y - groundY) / 280) * 24 + r() * 12;
+    const tilt = (r() - 0.5) * 8;
+    const lg = ctx.createLinearGradient(x, y, x + tilt, y - len);
+    lg.addColorStop(0, 'rgba(72,110,32,0.0)');
+    lg.addColorStop(0.45, i % 3 === 0 ? 'rgba(116,156,52,0.34)' : 'rgba(76,114,34,0.32)');
+    lg.addColorStop(1, 'rgba(146,184,72,0.0)');
+    ctx.strokeStyle = lg; ctx.lineWidth = 1.6 + r() * 1.4;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + tilt * 0.4, y - len * 0.5, x + tilt, y - len); ctx.stroke();
+  }
+}
+
+function drawContactShadow(cx, gy, rx = 148, ry = 28) {
+  ctx.save(); ctx.translate(cx + 95, gy - 4); ctx.scale(1.65, 0.28);
+  const sh = ctx.createRadialGradient(0, 0, 12, 0, 0, 130);
+  sh.addColorStop(0.0, 'rgba(34,48,18,0.34)');
+  sh.addColorStop(0.55, 'rgba(38,54,20,0.16)');
+  sh.addColorStop(1.0, 'rgba(38,54,20,0.0)');
+  ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(0, 0, 130, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  const ao = ctx.createRadialGradient(cx, gy + 2, 12, cx, gy + 2, rx);
+  ao.addColorStop(0.0, 'rgba(26,34,14,0.62)');
+  ao.addColorStop(0.48, 'rgba(30,42,16,0.28)');
+  ao.addColorStop(1.0, 'rgba(30,42,16,0.0)');
+  ctx.save(); ctx.translate(cx, gy + 2); ctx.scale(1, ry / rx);
+  ctx.fillStyle = ao; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function eggPath(cx, cy, rx, ry, eggAmt = 0.048, lumpPh = 0.7) {
+  const pts = [];
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    const sa = Math.sin(a);
+    const egg = 1 + eggAmt * sa + 0.011 * Math.sin(3 * a + lumpPh) + 0.008 * Math.sin(2 * a - 0.5);
+    pts.push([cx + Math.cos(a) * rx * egg, cy + sa * ry * egg - 6]);
+  }
+  const p = new Path2D();
+  p.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) p.lineTo(pts[i][0], pts[i][1]);
+  p.closePath();
+  return p;
+}
+
+// Upgraded 3D multi-stop shaded egg head with forehead/brow/cheekbone/jaw shadow topology!
+function drawShadedHead(cx, cy, rx, ry, tiltDeg = 0, { eggAmt = 0.048, lumpPh = 0.7, flush = false, eyeY = -12, eyeSpan = 44, hairDropY = -74 } = {}) {
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(tiltDeg * Math.PI / 180);
+  const p = eggPath(0, 0, rx, ry, eggAmt, lumpPh);
+
+  const baseGrad = ctx.createRadialGradient(-rx * 0.44, -ry * 0.40, rx * 0.14, rx * 0.12, ry * 0.14, rx * 1.42);
+  baseGrad.addColorStop(0.00, SKIN_HI);
+  baseGrad.addColorStop(0.46, SKIN_MID);
+  baseGrad.addColorStop(0.80, '#cbb088');
+  baseGrad.addColorStop(1.00, '#b09068');
+  ctx.fillStyle = baseGrad; ctx.fill(p);
+
+  ctx.save(); ctx.clip(p);
+  // 1. Core shadow crescent sweeping down the far right cheek & jaw
+  const core = ctx.createRadialGradient(rx * 0.52, ry * 0.42, rx * 0.12, rx * 0.28, ry * 0.22, rx * 1.24);
+  core.addColorStop(0.0, 'rgba(92,68,50,0.34)');
+  core.addColorStop(0.55, 'rgba(110,84,64,0.10)');
+  core.addColorStop(1.0, 'rgba(110,84,64,0.0)');
+  ctx.fillStyle = core; ctx.fillRect(-rx * 1.4, -ry * 1.4, rx * 2.8, ry * 2.8);
+
+  // 2. Soft forehead cast shadow directly below hair fringe
+  const foreSh = ctx.createLinearGradient(0, hairDropY - 12, 0, hairDropY + 34);
+  foreSh.addColorStop(0.0, 'rgba(84,62,44,0.34)');
+  foreSh.addColorStop(0.55, 'rgba(96,72,52,0.12)');
+  foreSh.addColorStop(1.0, 'rgba(96,72,52,0.0)');
+  ctx.fillStyle = foreSh; ctx.fillRect(-rx * 1.2, hairDropY - 18, rx * 2.4, 58);
+
+  // 3. Soft brow-ridge & eye-socket ambient occlusion (grounds eyes inside the face!)
+  for (const s of [-1, 1]) {
+    const sk = ctx.createRadialGradient(s * eyeSpan, eyeY - 4, 4, s * eyeSpan, eyeY - 2, 34);
+    sk.addColorStop(0.0, 'rgba(116,88,64,0.20)');
+    sk.addColorStop(1.0, 'rgba(116,88,64,0.0)');
+    ctx.fillStyle = sk; ctx.beginPath(); ctx.arc(s * eyeSpan, eyeY - 2, 34, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 4. Sunlit upper-left cheekbone highlight
+  const ck = ctx.createRadialGradient(-rx * 0.42, eyeY + 34, 4, -rx * 0.42, eyeY + 34, 52);
+  ck.addColorStop(0.0, 'rgba(255,246,220,0.32)');
+  ck.addColorStop(1.0, 'rgba(255,246,220,0.0)');
+  ctx.fillStyle = ck; ctx.beginPath(); ctx.arc(-rx * 0.42, eyeY + 34, 52, 0, Math.PI * 2); ctx.fill();
+
+  // 5. Lower jaw warm grass bounce
+  const bounce = ctx.createLinearGradient(0, ry * 0.36, 0, ry * 1.12);
+  bounce.addColorStop(0.0, 'rgba(122,148,74,0.0)');
+  bounce.addColorStop(1.0, 'rgba(116,138,68,0.22)');
+  ctx.fillStyle = bounce; ctx.fillRect(-rx * 1.2, ry * 0.30, rx * 2.4, ry * 0.90);
+
+  // Optional warm post-win cheek/nose flush (Gambler ONLY!)
+  if (flush) {
+    for (const [fx, fy, fr] of [[-56, 22, 42], [58, 22, 42], [2, 6, 24]]) {
+      const fl = ctx.createRadialGradient(fx, fy, 4, fx, fy, fr);
+      fl.addColorStop(0.0, 'rgba(196,98,80,0.26)');
+      fl.addColorStop(1.0, 'rgba(196,98,80,0.0)');
+      ctx.fillStyle = fl; ctx.beginPath(); ctx.arc(fx, fy, fr, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // 6. Sunlit upper-left warm rim highlight
+  ctx.strokeStyle = 'rgba(255,244,214,0.68)'; ctx.lineWidth = 9.5;
+  ctx.beginPath(); ctx.ellipse(-4, -8, rx - 8, ry - 8, 0, Math.PI * 0.88, Math.PI * 1.56); ctx.stroke();
+  ctx.restore();
+
+  // Soft warm-sepia variable-weight contour
+  ctx.strokeStyle = INK; ctx.lineWidth = 10.0; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(p);
+  ctx.save(); ctx.clip(p);
+  ctx.strokeStyle = 'rgba(54,38,28,0.34)'; ctx.lineWidth = 13.5;
+  ctx.stroke(new Path2D(`M ${rx * 0.14},${ry * 1.0} A ${rx},${ry} 0 0 0 ${rx * 0.98},${-ry * 0.15}`));
+  ctx.restore();
+  ctx.restore();
+}
+
+// CLEAN, ANATOMICAL, READABLE HANDS (NO pinched/glitched claws!)
+// Connects smoothly to wrist; thumb points inward toward body; 4 soft relaxed rounded fingers curl gently downward.
+function drawCleanHand(x, y, side = 1, rotDeg = 0, scale = 1.0) {
+  // side = -1 (left arm on canvas, thumb on +x inner edge), +1 (right arm on canvas, thumb on -x inner edge)
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rotDeg * Math.PI / 180); ctx.scale(-side * scale, scale);
+  // Hand drawn in canonical coords where thumb is on +x (inward toward thighs!) and wrist flows smoothly upward.
+  const hp = new Path2D();
+  hp.moveTo(-9, -22);
+  hp.lineTo(9, -22);
+  hp.bezierCurveTo(17, -15, 24, -5, 21, 7);
+  hp.bezierCurveTo(19, 13, 13, 12, 11, 6);
+  hp.lineTo(11, 20);
+  hp.quadraticCurveTo(11, 28, 5, 28);
+  hp.quadraticCurveTo(-1, 28, -1, 21);
+  hp.quadraticCurveTo(-2, 29, -8, 28);
+  hp.quadraticCurveTo(-13, 27, -12, 20);
+  hp.quadraticCurveTo(-13, 25, -18, 23);
+  hp.quadraticCurveTo(-22, 20, -19, 10);
+  hp.quadraticCurveTo(-17, -5, -9, -22);
+  hp.closePath();
+
+  const hg = ctx.createLinearGradient(-18, -16, 20, 26);
+  hg.addColorStop(0.0, SKIN_HI); hg.addColorStop(0.55, SKIN_MID); hg.addColorStop(1.0, SKIN_SH);
+  ctx.fillStyle = hg; ctx.fill(hp);
+  ctx.strokeStyle = INK; ctx.lineWidth = 5.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(hp);
+
+  // Subtle clean rounded finger separation ticks (zero jagged zigzags!)
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(4, 12); ctx.lineTo(4, 26);
+  ctx.moveTo(-3, 11); ctx.lineTo(-3, 25);
+  ctx.moveTo(-11, 10); ctx.lineTo(-11, 22);
+  // Thumb palm crease
+  ctx.moveTo(10, 4); ctx.quadraticCurveTo(14, -4, 9, -8);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawLimb(pts, width = 18, col = INK) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = col; ctx.lineWidth = width;
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  ctx.quadraticCurveTo(pts[1][0], pts[1][1], pts[2][0], pts[2][1]); ctx.stroke();
+  ctx.strokeStyle = 'rgba(232,210,172,0.22)'; ctx.lineWidth = 3.2;
+  ctx.beginPath(); ctx.moveTo(pts[0][0] - 4, pts[0][1]);
+  ctx.quadraticCurveTo(pts[1][0] - 4, pts[1][1], pts[2][0] - 4, pts[2][1]); ctx.stroke();
+  ctx.restore();
+}
+
+// 1904 lace-up leather marathon running shoe
+function drawMarathonShoe(cx, cy, dir = 1, col = '#564030') {
+  ctx.save(); ctx.translate(cx, cy);
+  const b = new Path2D();
+  b.moveTo(-22 * dir, -24); b.lineTo(10 * dir, -24);
+  b.quadraticCurveTo(20 * dir, -4, 48 * dir, -2);
+  b.quadraticCurveTo(60 * dir, 4, 52 * dir, 14);
+  b.lineTo(-24 * dir, 14); b.quadraticCurveTo(-28 * dir, 2, -22 * dir, -24); b.closePath();
+  const bg = ctx.createLinearGradient(-24, -22, 44, 14);
+  bg.addColorStop(0.0, '#785a44'); bg.addColorStop(0.5, col); bg.addColorStop(1.0, '#34261d');
+  ctx.fillStyle = bg; ctx.fill(b);
+  ctx.strokeStyle = INK; ctx.lineWidth = 7.2; ctx.lineJoin = 'round'; ctx.stroke(b);
+  // Subtle leather sole + pale cotton shoelaces
+  ctx.strokeStyle = '#31251e'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(-23 * dir, 11); ctx.lineTo(52 * dir, 11); ctx.stroke();
+  ctx.strokeStyle = '#e6dac0'; ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(10 * dir, -15); ctx.lineTo(20 * dir, -11);
+  ctx.moveTo(16 * dir, -8); ctx.lineTo(26 * dir, -4);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function torsoPath(cx, top, bot, wTop, wBot) {
+  const p = new Path2D();
+  p.moveTo(cx - wTop, top + 28);
+  p.quadraticCurveTo(cx, top - 24, cx + wTop, top + 28);
+  p.bezierCurveTo(cx + wBot + 16, top + (bot - top) * 0.42, cx + wBot + 14, bot - 28, cx + wBot - 22, bot);
+  p.quadraticCurveTo(cx, bot + 22, cx - wBot + 22, bot);
+  p.bezierCurveTo(cx - wBot - 14, bot - 28, cx - wBot - 16, top + (bot - top) * 0.42, cx - wTop, top + 28);
+  p.closePath();
+  return p;
+}
+
+function applyTorso3DLighting(p, cx, top, bot, wTop, wBot) {
+  ctx.save(); ctx.clip(p);
+  const wrap = ctx.createLinearGradient(cx - wBot, top, cx + wBot, bot * 0.72);
+  wrap.addColorStop(0.00, 'rgba(255,236,192,0.24)');
+  wrap.addColorStop(0.32, 'rgba(255,236,192,0.0)');
+  wrap.addColorStop(0.68, 'rgba(42,32,26,0.14)');
+  wrap.addColorStop(1.00, 'rgba(30,22,18,0.36)');
+  ctx.fillStyle = wrap; ctx.fillRect(cx - wBot - 30, top - 40, (wBot + 30) * 2, bot - top + 80);
+
+  const bounce = ctx.createLinearGradient(0, bot - 90, 0, bot + 24);
+  bounce.addColorStop(0.0, 'rgba(116,144,68,0.0)');
+  bounce.addColorStop(1.0, 'rgba(104,132,58,0.22)');
+  ctx.fillStyle = bounce; ctx.fillRect(cx - wBot - 30, bot - 90, (wBot + 30) * 2, 120);
+
+  const hSh = ctx.createRadialGradient(cx + 8, top + 28, 22, cx + 8, top + 28, wTop * 1.18);
+  hSh.addColorStop(0.0, 'rgba(42,30,22,0.32)');
+  hSh.addColorStop(1.0, 'rgba(42,30,22,0.0)');
+  ctx.fillStyle = hSh; ctx.fillRect(cx - wBot - 30, top - 20, (wBot + 30) * 2, 160);
+
+  ctx.strokeStyle = 'rgba(255,240,200,0.40)'; ctx.lineWidth = 9.5;
+  ctx.beginPath(); ctx.moveTo(cx - wBot + 16, bot - 28);
+  ctx.bezierCurveTo(cx - wBot - 2, bot - 120, cx - wBot + 4, top + 90, cx - wBot * 0.72, top + 34); ctx.stroke();
+  ctx.restore();
+}
+
+function drawRaceBib(cx, cy, num, rotRad = -0.02, stain = false) {
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(rotRad);
+  const bibP = new Path2D();
+  bibP.moveTo(-64, -46); bibP.quadraticCurveTo(0, -52, 64, -44);
+  bibP.quadraticCurveTo(68, 0, 62, 46); bibP.quadraticCurveTo(0, 42, -62, 48);
+  bibP.quadraticCurveTo(-68, 2, -64, -46); bibP.closePath();
+  ctx.save(); ctx.translate(4, 6); ctx.fillStyle = 'rgba(22,28,38,0.34)'; ctx.fill(bibP); ctx.restore();
+  ctx.fillStyle = makeWeavePattern('paper', '#dfd4bc', '#b6a688', '#f4ebd6'); ctx.fill(bibP);
+  ctx.save(); ctx.clip(bibP);
+  const bibFold = ctx.createLinearGradient(-66, -40, 66, 44);
+  bibFold.addColorStop(0.0, 'rgba(255,246,226,0.22)');
+  bibFold.addColorStop(0.45, 'rgba(92,74,56,0.08)');
+  bibFold.addColorStop(0.55, 'rgba(255,244,218,0.16)');
+  bibFold.addColorStop(1.0, 'rgba(72,56,42,0.22)');
+  ctx.fillStyle = bibFold; ctx.fillRect(-80, -60, 160, 120);
+  ctx.strokeStyle = 'rgba(92,76,58,0.18)'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(-62, 6); ctx.quadraticCurveTo(0, 15, 64, 4); ctx.stroke();
+  if (stain) {
+    // Faint dusty/amber stain on Gambler's bib corner
+    ctx.fillStyle = 'rgba(138,78,34,0.18)';
+    ctx.beginPath(); ctx.ellipse(42, 24, 22, 16, 0.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  ctx.strokeStyle = INK; ctx.lineWidth = 3.6; ctx.stroke(bibP);
+  ctx.fillStyle = '#382a22'; ctx.font = '900 62px Georgia, serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(num), 0, 2);
+  for (const [px, py] of [[-52, -35], [52, -34], [-50, 36], [50, 35]]) {
+    ctx.fillStyle = '#9a8460'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(px, py, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function applyCohesiveSoftness() {
+  const s = document.createElement('canvas'); s.width = 540; s.height = 675;
+  const sg = s.getContext('2d'); sg.drawImage(canvas, 0, 0, 540, 675);
+  ctx.save(); ctx.globalAlpha = 0.22; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(s, 0, 0, W, H);
+  ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.035;
+  ctx.drawImage(s, 0, 0, W, H);
+  ctx.restore();
+}
+
+// =================================================================================================
+// 1. RUNNER #9 (Water-Well Athlete — Clean Short Crop, Fatigued Rounded Face, Clean Hands!)
+// =================================================================================================
+function renderRunner9() {
+  const cx = 540, gy = 1135;
+  drawBackdrop(gy, 101);
+  drawContactShadow(cx, gy, 146, 28);
+
+  drawLimb([[cx - 40, 886], [cx - 50, 1005], [cx - 56, 1110]], 18, INK);
+  drawLimb([[cx + 42, 886], [cx + 50, 1005], [cx + 58, 1110]], 18, INK);
+  drawMarathonShoe(cx - 56, 1120, -1, '#4c382c');
+  drawMarathonShoe(cx + 58, 1120, 1, '#4c382c');
+
+  // Natural athletic resting arms + clean readable hands
+  drawLimb([[cx - 108, 612], [cx - 166, 728], [cx - 150, 838]], 17, INK);
+  drawCleanHand(cx - 150, 838, -1, 8, 1.0);
+
+  const tTop = 556, tBot = 900, wT = 102, wB = 122;
+  const tp = torsoPath(cx, tTop, tBot, wT, wB);
+  const jerseyPat = makeWeavePattern('jersey', '#435e80', '#293b52', '#6e8cae');
+  const shortsPat = makeWeavePattern('cotton', '#dfd2b8', '#b4a282', '#f2e8d2');
+
+  ctx.save(); ctx.fillStyle = jerseyPat; ctx.fill(tp); ctx.clip(tp);
+  ctx.fillStyle = '#ddd0b6';
+  ctx.fillRect(cx - wB - 4, tTop, 28, 350); ctx.fillRect(cx + wB - 24, tTop, 28, 350);
+  ctx.fillStyle = shortsPat; ctx.fillRect(cx - wB - 24, 782, (wB + 24) * 2, 160);
+  ctx.fillStyle = '#31455b'; ctx.fillRect(cx - wB - 24, 774, (wB + 24) * 2, 14);
+  ctx.strokeStyle = INK; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.moveTo(cx - wB - 20, 774); ctx.lineTo(cx + wB + 20, 774); ctx.stroke();
+  ctx.strokeStyle = 'rgba(244,234,212,0.58)'; ctx.lineWidth = 2.6; ctx.setLineDash([7, 7]);
+  ctx.beginPath(); ctx.moveTo(cx - wB, 892); ctx.quadraticCurveTo(cx, 910, cx + wB, 892); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(34,26,22,0.28)'; ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 88, 635); ctx.quadraticCurveTo(cx - 56, 658, cx - 32, 650);
+  ctx.moveTo(cx + 86, 638); ctx.quadraticCurveTo(cx + 52, 662, cx + 30, 655);
+  ctx.moveTo(cx - 58, 822); ctx.quadraticCurveTo(cx - 18, 840, cx + 16, 826);
+  ctx.stroke();
+  ctx.fillStyle = SKIN_MID;
+  ctx.beginPath(); ctx.ellipse(cx, tTop + 14, 54, 34, 0, 0, Math.PI); ctx.fill();
+  ctx.strokeStyle = '#ddd0b6'; ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.ellipse(cx, tTop + 14, 56, 36, 0, 0.08, Math.PI - 0.08); ctx.stroke();
+  drawRaceBib(cx + 2, 690, 9, -0.025, false);
+  ctx.restore();
+
+  applyTorso3DLighting(tp, cx, tTop, tBot, wT, wB);
+  ctx.strokeStyle = INK; ctx.lineWidth = 10; ctx.lineJoin = 'round'; ctx.stroke(tp);
+
+  drawLimb([[cx + 108, 612], [cx + 168, 728], [cx + 152, 838]], 17, INK);
+  drawCleanHand(cx + 152, 838, 1, -8, 1.0);
+
+  // Distinct Face #1: rounder egg head, closer tired eyes, sweat bead, mild exhaustion
+  const hx = cx, hy = 434, rx = 152, ry = 136;
+  drawShadedHead(hx, hy, rx, ry, -1.5, { eggAmt: 0.048, eyeY: -8, eyeSpan: 41, hairDropY: -78 });
+
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(-1.5 * Math.PI / 180);
+  // Hairstyle #1: Balanced sculpted 1904 short athletic close-crop
+  const hCol = '#5a3d29', hDk = '#3b2619', hLt = '#8d6648', hHi = '#b68c68';
+  const hairP = new Path2D();
+  hairP.moveTo(-150, -6);
+  hairP.bezierCurveTo(-162, -74, -124, -158, -14, -162);
+  hairP.bezierCurveTo(86, -166, 158, -104, 152, -8);
+  hairP.quadraticCurveTo(138, 12, 130, -18);
+  hairP.quadraticCurveTo(118, -68, 82, -78);
+  hairP.bezierCurveTo(44, -88, 12, -76, -26, -86);
+  hairP.bezierCurveTo(-68, -96, -110, -76, -128, -28);
+  hairP.quadraticCurveTo(-136, 12, -150, -6); hairP.closePath();
+
+  const hg = ctx.createLinearGradient(-130, -158, 120, -40);
+  hg.addColorStop(0.0, hLt); hg.addColorStop(0.36, hCol); hg.addColorStop(0.78, hDk); hg.addColorStop(1.0, '#2e1d13');
+  ctx.fillStyle = hg; ctx.fill(hairP);
+  ctx.save(); ctx.clip(hairP);
+  ctx.strokeStyle = 'rgba(32,18,12,0.52)'; ctx.lineWidth = 22;
+  ctx.beginPath(); ctx.moveTo(-132, -26); ctx.bezierCurveTo(-80, -96, 40, -76, 134, -22); ctx.stroke();
+  ctx.lineCap = 'round';
+  for (const [x0, y0, cx1, cy1, x1, y1, w, col] of [
+    [-98, -98, -32, -142, 46, -132, 9.0, hHi],
+    [-64, -106, -4, -126, 62, -112, 5.2, hLt],
+    [-112, -64, -56, -124, 18, -116, 4.0, hDk],
+    [12, -132, 74, -114, 118, -68, 3.8, hDk],
+  ]) {
+    ctx.strokeStyle = col; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx1, cy1, x1, y1); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = INK; ctx.lineWidth = 9.2; ctx.lineJoin = 'round'; ctx.stroke(hairP);
+
+  // Tired determined eyes & brows
+  for (const s of [-1, 1]) {
+    const ex = s * 41, ey = -8;
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(ex + 3, ey, 11, 14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#efe3cc'; ctx.beginPath(); ctx.arc(ex - 1, ey - 4, 3.4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 8.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(ex - s * 20, ey - 26); ctx.quadraticCurveTo(ex, ey - 31, ex + s * 20, ey - 20); ctx.stroke();
+    ctx.strokeStyle = 'rgba(116,86,62,0.44)'; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.arc(ex + 2, ey + 7, 13, 0.3, Math.PI - 0.3); ctx.stroke();
+  }
+  ctx.strokeStyle = INK; ctx.lineWidth = 6.6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-14, 48); ctx.quadraticCurveTo(2, 42, 16, 48); ctx.stroke();
+  // Effort sweat drop
+  ctx.fillStyle = '#92c8dc'; ctx.strokeStyle = INK; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(-104, -36); ctx.bezierCurveTo(-92, -14, -92, 4, -104, 4);
+  ctx.bezierCurveTo(-116, 4, -116, -14, -104, -36); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e8f5fa'; ctx.beginPath(); ctx.arc(-107, -10, 3.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  applyCohesiveSoftness();
+}
+
+// =================================================================================================
+// 2. THE GAMBLER RUNNER (1904 Marathon Outfit + 2–3 DAY TRIMMED STUBBLE ONLY — NO full beard!)
+// =================================================================================================
+function renderGambler() {
+  const cx = 540, gy = 1135;
+  drawBackdrop(gy, 202);
+  drawContactShadow(cx, gy, 150, 29);
+
+  drawLimb([[cx - 42, 888], [cx - 52, 1005], [cx - 60, 1110]], 19, INK);
+  drawLimb([[cx + 42, 888], [cx + 50, 1005], [cx + 58, 1110]], 19, INK);
+  drawMarathonShoe(cx - 60, 1120, -1, '#483428');
+  drawMarathonShoe(cx + 58, 1120, 1, '#483428');
+
+  // Gritty slightly cockier elbow-out athletic stance + clean hands!
+  drawLimb([[cx - 108, 616], [cx - 178, 720], [cx - 154, 834]], 18, INK);
+  drawCleanHand(cx - 154, 834, -1, 14, 1.02);
+
+  // 1904 Athletic Outfit (maroon-brick wool-jersey singlet, charcoal double stripes, dark olive shorts, bib #17!)
+  const tTop = 556, tBot = 904, wT = 104, wB = 126;
+  const tp = torsoPath(cx, tTop, tBot, wT, wB);
+  const singletPat = makeWeavePattern('jersey', '#7d3c36', '#542420', '#ab6058');
+  const shortsPat = makeWeavePattern('cotton', '#48483e', '#2e2e26', '#6c6c5c');
+
+  ctx.save(); ctx.fillStyle = singletPat; ctx.fill(tp); ctx.clip(tp);
+  // Subtle worn charcoal double side stripes
+  for (const sx of [cx - wB + 12, cx - wB + 26, cx + wB - 20, cx + wB - 34]) {
+    ctx.fillStyle = '#38322c'; ctx.fillRect(sx, tTop, 9, 340);
+  }
+  // Olive-charcoal cotton shorts + faded belt & buckle
+  ctx.fillStyle = shortsPat; ctx.fillRect(cx - wB - 24, 782, (wB + 24) * 2, 160);
+  ctx.fillStyle = '#3a2a1e'; ctx.fillRect(cx - wB - 24, 774, (wB + 24) * 2, 16);
+  ctx.strokeStyle = '#b4924c'; ctx.lineWidth = 3.2; ctx.strokeRect(cx - 14, 776, 28, 12);
+  // Fold creases & hem stitch
+  ctx.strokeStyle = 'rgba(24,18,14,0.34)'; ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 86, 646); ctx.quadraticCurveTo(cx - 48, 668, cx - 22, 654);
+  ctx.moveTo(cx + 88, 642); ctx.quadraticCurveTo(cx + 50, 664, cx + 26, 652);
+  ctx.moveTo(cx - 64, 832); ctx.quadraticCurveTo(cx - 24, 850, cx + 18, 836);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(220,206,178,0.45)'; ctx.lineWidth = 2.4; ctx.setLineDash([7, 7]);
+  ctx.beginPath(); ctx.moveTo(cx - wB, 894); ctx.quadraticCurveTo(cx, 912, cx + wB, 894); ctx.stroke(); ctx.setLineDash([]);
+  // Oatmeal scoop neckline
+  ctx.fillStyle = SKIN_MID;
+  ctx.beginPath(); ctx.ellipse(cx, tTop + 14, 56, 36, 0, 0, Math.PI); ctx.fill();
+  ctx.strokeStyle = '#d4c4a6'; ctx.lineWidth = 9.5;
+  ctx.beginPath(); ctx.ellipse(cx, tTop + 14, 58, 38, 0, 0.08, Math.PI - 0.08); ctx.stroke();
+  // Slightly crooked race bib #17 w/ faint dusty splash on corner!
+  drawRaceBib(cx + 4, 692, 17, 0.045, true);
+  ctx.restore();
+
+  applyTorso3DLighting(tp, cx, tTop, tBot, wT, wB);
+  ctx.strokeStyle = INK; ctx.lineWidth = 10; ctx.lineJoin = 'round'; ctx.stroke(tp);
+
+  drawLimb([[cx + 108, 616], [cx + 180, 718], [cx + 156, 832]], 18, INK);
+  drawCleanHand(cx + 156, 832, 1, -14, 1.02);
+
+  // Distinct Face #2: taller narrower egg head, wider-set half-lidded eyes, flush, 2–3 day TRIMMED STUBBLE!
+  const hx = cx, hy = 432, rx = 144, ry = 144;
+  drawShadedHead(hx, hy, rx, ry, 2.2, { eggAmt: 0.056, lumpPh: 1.9, flush: true, eyeY: -18, eyeSpan: 46, hairDropY: -86 });
+
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(2.2 * Math.PI / 180);
+
+  // 2–3 DAY TRIMMED STUBBLE (close-cropped jaw/chin/upper-lip shadow — NO hanging full beard!)
+  const rs = rng(9041);
+  ctx.save(); ctx.clip(eggPath(0, 0, rx - 3, ry - 3, 0.056, 1.9));
+  // Soft feathered U-shaped stubble shadow hugging jaw, chin & upper lip (ZERO horizontal cutoff line!)
+  ctx.save();
+  const jawG = ctx.createRadialGradient(0, 96, 18, 0, 82, 134);
+  jawG.addColorStop(0.0, 'rgba(72,54,42,0.34)');
+  jawG.addColorStop(0.56, 'rgba(78,58,44,0.18)');
+  jawG.addColorStop(0.84, 'rgba(78,58,44,0.04)');
+  jawG.addColorStop(1.0, 'rgba(78,58,44,0.0)');
+  ctx.fillStyle = jawG; ctx.beginPath(); ctx.ellipse(0, 82, 142, 88, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // Soft radial upper-lip 2-3 day shadow (feathered edges!)
+  const ulG = ctx.createRadialGradient(0, 26, 4, 0, 26, 46);
+  ulG.addColorStop(0.0, 'rgba(72,52,40,0.28)');
+  ulG.addColorStop(1.0, 'rgba(72,52,40,0.0)');
+  ctx.fillStyle = ulG; ctx.beginPath(); ctx.ellipse(0, 26, 46, 16, 0, 0, Math.PI * 2); ctx.fill();
+  // ~240 fine close-cropped short stubble flecks & tiny vertical ticks
+  for (let i = 0; i < 240; i++) {
+    const a = Math.PI * (0.04 + rs() * 0.92);
+    const rad = 0.56 + Math.pow(rs(), 0.72) * 0.42;
+    const sx = Math.cos(a) * rx * rad;
+    const sy = 14 + Math.sin(a) * (ry - 10) * rad * 0.96;
+    // Leave tiny clear patch right on mouth line so smirk stays 100% crisp
+    if (Math.abs(sx) < 34 && sy > 32 && sy < 62) continue;
+    const alpha = 0.28 + rs() * 0.36;
+    ctx.strokeStyle = rs() > 0.38 ? `rgba(62,44,32,${alpha})` : `rgba(88,68,52,${alpha})`;
+    ctx.lineWidth = 1.6 + rs() * 1.1; ctx.lineCap = 'round';
+    const len = 2.0 + rs() * 3.2;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + (rs() - 0.5) * 1.5, sy + len); ctx.stroke();
+  }
+  // Upper-lip short stubble ticks
+  for (let i = 0; i < 38; i++) {
+    const lx = -38 + rs() * 76, ly = 16 + rs() * 14;
+    ctx.strokeStyle = `rgba(64,46,34,${0.32 + rs() * 0.28})`; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx, ly + 2.4 + rs() * 1.6); ctx.stroke();
+  }
+  ctx.restore();
+
+  // Hairstyle #2: Tousled messy side-parted dark espresso-brown runner hair w/ stray temple lock!
+  const bCol = '#3b281c', bDk = '#24160e', bLt = '#6a4832', bRim = '#a07652';
+  const gHair = new Path2D();
+  gHair.moveTo(-144, -2);
+  gHair.bezierCurveTo(-162, -74, -128, -166, -34, -172);
+  gHair.bezierCurveTo(64, -176, 152, -118, 146, -4);
+  // Messy side tufts & stray parted forelock dipping across forehead
+  gHair.quadraticCurveTo(132, 16, 124, -22);
+  gHair.bezierCurveTo(106, -86, 70, -78, 44, -92);
+  gHair.lineTo(28, -68); // tousled loose forelock break!
+  gHair.lineTo(14, -96);
+  gHair.bezierCurveTo(-24, -110, -72, -88, -104, -64);
+  gHair.lineTo(-114, -44); gHair.lineTo(-124, -56);
+  gHair.quadraticCurveTo(-136, 12, -144, -2); gHair.closePath();
+
+  const hg = ctx.createLinearGradient(-130, -166, 130, -24);
+  hg.addColorStop(0.0, bLt); hg.addColorStop(0.38, bCol); hg.addColorStop(1.0, bDk);
+  ctx.fillStyle = hg; ctx.fill(gHair);
+  ctx.save(); ctx.clip(gHair);
+  ctx.lineCap = 'round';
+  for (const [x0, y0, cx1, cy1, x1, y1, w, col] of [
+    [-108, -94, -36, -158, 60, -138, 9.0, bRim],
+    [-82, -114, 10, -142, 92, -102, 5.2, bLt],
+    [-118, -50, -52, -124, 24, -114, 4.4, bDk],
+    [16, -146, 86, -118, 126, -54, 4.0, bDk],
+    [32, -102, 40, -82, 28, -64, 3.2, bLt],
+  ]) {
+    ctx.strokeStyle = col; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx1, cy1, x1, y1); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = INK; ctx.lineWidth = 9.4; ctx.lineJoin = 'round'; ctx.stroke(gHair);
+
+  // Cocky half-lidded eyes, asymmetric brow, subtle nose mark & wry smirk
+  for (const s of [-1, 1]) {
+    const ex = s * 46, ey = -18;
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(ex + 2, ey + 2, 11, 11.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = SKIN_MID; ctx.fillRect(ex - 16, ey - 16, 36, 15);
+    ctx.strokeStyle = INK; ctx.lineWidth = 5.4;
+    ctx.beginPath(); ctx.moveTo(ex - 14, ey - 1); ctx.quadraticCurveTo(ex + 2, ey - 4, ex + 18, ey - 1); ctx.stroke();
+    ctx.lineWidth = 9.0; ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (s === -1) { ctx.moveTo(ex - 20, ey - 19); ctx.quadraticCurveTo(ex, ey - 22, ex + 20, ey - 27); }
+    else { ctx.moveTo(ex - 20, ey - 28); ctx.quadraticCurveTo(ex, ey - 40, ex + 22, ey - 24); }
+    ctx.stroke();
+  }
+  // Faint nose bridge line & wry smirk
+  ctx.strokeStyle = 'rgba(116,86,62,0.45)'; ctx.lineWidth = 3.2;
+  ctx.beginPath(); ctx.moveTo(1, 2); ctx.quadraticCurveTo(6, 12, -2, 16); ctx.stroke();
+  ctx.strokeStyle = INK; ctx.lineWidth = 6.2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-24, 46); ctx.quadraticCurveTo(6, 58, 30, 38); ctx.stroke();
+  ctx.restore();
+  applyCohesiveSoftness();
+}
+
+// =================================================================================================
+// 3. ARCHETYPE C RUNNER (1904 Club Singlet, Distinct Brushed-Up Quiff Cut, Clean-Shaven, Clean Hands!)
+// =================================================================================================
+function renderArchetypeC() {
+  const cx = 540, gy = 1135;
+  drawBackdrop(gy, 303);
+  drawContactShadow(cx, gy, 150, 28);
+
+  drawLimb([[cx - 42, 888], [cx - 48, 1005], [cx - 56, 1110]], 18, INK);
+  drawLimb([[cx + 42, 888], [cx + 48, 1005], [cx + 56, 1110]], 18, INK);
+  drawMarathonShoe(cx - 56, 1120, -1, '#604530');
+  drawMarathonShoe(cx + 56, 1120, 1, '#604530');
+
+  drawLimb([[cx - 108, 614], [cx - 170, 728], [cx - 150, 838]], 17, INK);
+  drawCleanHand(cx - 150, 838, -1, 6, 1.0);
+
+  // 1904 Club Marathon Outfit: forest-sage singlet + cream diagonal sash + warm-slate shorts + bib #23!
+  const tTop = 556, tBot = 900, wT = 104, wB = 124;
+  const tp = torsoPath(cx, tTop, tBot, wT, wB);
+  const clubPat = makeWeavePattern('jersey', '#4f6d52', '#314734', '#7ca07e');
+  const shortsPat = makeWeavePattern('cotton', '#565c60', '#383d40', '#7e868a');
+
+  ctx.save(); ctx.fillStyle = clubPat; ctx.fill(tp); ctx.clip(tp);
+  // Classic 1904 Olympic diagonal cream club sash
+  ctx.fillStyle = '#e2d6bc';
+  ctx.beginPath(); ctx.moveTo(cx - 120, tTop - 10); ctx.lineTo(cx - 56, tTop - 10);
+  ctx.lineTo(cx + 124, 790); ctx.lineTo(cx + 56, 790); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(69,52,42,0.34)'; ctx.lineWidth = 3; ctx.stroke();
+
+  // Slate cotton running shorts + cream side stripe + belt
+  ctx.fillStyle = shortsPat; ctx.fillRect(cx - wB - 24, 782, (wB + 24) * 2, 160);
+  ctx.fillStyle = '#dfd2b8'; ctx.fillRect(cx - wB - 4, 782, 22, 140); ctx.fillRect(cx + wB - 18, 782, 22, 140);
+  ctx.fillStyle = '#3c3a36'; ctx.fillRect(cx - wB - 24, 774, (wB + 24) * 2, 14);
+  ctx.strokeStyle = 'rgba(244,234,212,0.52)'; ctx.lineWidth = 2.6; ctx.setLineDash([7, 7]);
+  ctx.beginPath(); ctx.moveTo(cx - wB, 892); ctx.quadraticCurveTo(cx, 910, cx + wB, 892); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(28,32,26,0.28)'; ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 88, 640); ctx.quadraticCurveTo(cx - 54, 662, cx - 30, 652);
+  ctx.moveTo(cx + 88, 642); ctx.quadraticCurveTo(cx + 52, 664, cx + 28, 654);
+  ctx.moveTo(cx + 22, 826); ctx.quadraticCurveTo(cx + 62, 844, cx + 88, 830);
+  ctx.stroke();
+
+  ctx.fillStyle = SKIN_MID;
+  ctx.beginPath(); ctx.ellipse(cx, tTop + 14, 54, 34, 0, 0, Math.PI); ctx.fill();
+  ctx.strokeStyle = '#e2d6bc'; ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.ellipse(cx, tTop + 14, 56, 36, 0, 0.08, Math.PI - 0.08); ctx.stroke();
+  drawRaceBib(cx + 1, 690, 23, -0.012, false);
+  ctx.restore();
+
+  applyTorso3DLighting(tp, cx, tTop, tBot, wT, wB);
+  ctx.strokeStyle = INK; ctx.lineWidth = 10; ctx.lineJoin = 'round'; ctx.stroke(tp);
+
+  drawLimb([[cx + 108, 614], [cx + 170, 728], [cx + 150, 838]], 17, INK);
+  drawCleanHand(cx + 150, 838, 1, -6, 1.0);
+
+  // Distinct Face #3: broader sturdy jaw egg head, wider calm alert eyes, clean-shaven!
+  const hx = cx, hy = 434, rx = 158, ry = 132;
+  drawShadedHead(hx, hy, rx, ry, -0.8, { eggAmt: 0.036, lumpPh: 2.9, eyeY: -10, eyeSpan: 49, hairDropY: -82 });
+
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(-0.8 * Math.PI / 180);
+
+  // Hairstyle #3: Lighter warm sandy-auburn brushed-up Edwardian quiff (distinct airy high crown!)
+  const hCol = '#8a5c36', hDk = '#5c3a1e', hLt = '#ba8856', hHi = '#e0b882';
+  const cHair = new Path2D();
+  cHair.moveTo(-154, -8);
+  // Swept-up higher sculpted quiff silhouette rising clearly above head crown!
+  cHair.bezierCurveTo(-162, -92, -110, -184, -18, -186);
+  cHair.bezierCurveTo(64, -188, 126, -158, 148, -108);
+  cHair.bezierCurveTo(162, -74, 158, -32, 154, -8);
+  cHair.quadraticCurveTo(138, 10, 130, -24);
+  cHair.bezierCurveTo(116, -78, 72, -96, 18, -98);
+  cHair.lineTo(10, -110); cHair.lineTo(0, -94); // crisp sharp side part
+  cHair.bezierCurveTo(-56, -90, -108, -76, -130, -24);
+  cHair.quadraticCurveTo(-140, 10, -154, -8); cHair.closePath();
+
+  const hg = ctx.createLinearGradient(-130, -184, 130, -34);
+  hg.addColorStop(0.0, hLt); hg.addColorStop(0.42, hCol); hg.addColorStop(1.0, hDk);
+  ctx.fillStyle = hg; ctx.fill(cHair);
+  ctx.save(); ctx.clip(cHair);
+  ctx.lineCap = 'round';
+  for (const [x0, y0, cx1, cy1, x1, y1, w, col] of [
+    [-108, -108, -28, -172, 68, -148, 10.0, hHi],
+    [-68, -124, 14, -156, 98, -118, 5.8, hLt],
+    [-98, -78, -36, -116, 18, -106, 4.0, hDk],
+    [22, -108, 78, -134, 124, -80, 4.0, hDk],
+    [-10, -172, 54, -166, 114, -114, 4.2, '#4a2e16'],
+  ]) {
+    ctx.strokeStyle = col; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx1, cy1, x1, y1); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = INK; ctx.lineWidth = 9.0; ctx.lineJoin = 'round'; ctx.stroke(cHair);
+
+  // Clean-shaven focused alert expression (wider-set sturdy gaze, straight brows!)
+  for (const s of [-1, 1]) {
+    const ex = s * 49, ey = -10;
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(ex + 2, ey, 11.5, 11.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#efe3cc'; ctx.beginPath(); ctx.arc(ex - 2, ey - 3.5, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 9.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(ex - 22, ey - 24); ctx.quadraticCurveTo(ex, ey - 25, ex + 22, ey - 23); ctx.stroke();
+  }
+  ctx.strokeStyle = INK; ctx.lineWidth = 6.2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-16, 44); ctx.quadraticCurveTo(2, 48, 18, 43); ctx.stroke();
+  ctx.restore();
+  applyCohesiveSoftness();
+}
+
+window.renderChar = (id) => {
+  ctx.clearRect(0, 0, W, H);
+  if (id === 'runner9') renderRunner9();
+  else if (id === 'gambler') renderGambler();
+  else if (id === 'archetype_c') renderArchetypeC();
+  return { ok: true, id };
+};
+window.__batch1Ready = true;
+</script>
+</body>
+</html>

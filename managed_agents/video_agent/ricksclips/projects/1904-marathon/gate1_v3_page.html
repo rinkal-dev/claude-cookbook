@@ -1,0 +1,276 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Gate 1 v3 Full 15-Frame Storyboard</title>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #181818; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script type="module">
+import * as THREE from '/kit/vendor/three.module.js';
+import { initPuppets, svgFor, metrics, CARD, moveHands, poseHands } from '/kit/puppets.mjs';
+import { lieOf } from '/kit/poses.mjs';
+import * as char2d from '/puppets/char2d.mjs';
+import * as memes from '/puppets/memes.mjs';
+import * as memes2 from '/puppets/memes2.mjs';
+import * as memes3 from '/puppets/memes3.mjs';
+import * as bodies from '/puppets/bodies.mjs';
+import * as cast from '/puppets/cast.mjs';
+import * as castkit from '/puppets/castkit.mjs';
+import * as grips from '/puppets/grips.mjs';
+import * as hairLib from '/puppets/hair_lib.mjs';
+import * as headWear from '/puppets/head_wear.mjs';
+import * as faceGear from '/puppets/face_gear.mjs';
+import * as marathonSheet from '/puppets/sheets/marathon.mjs';
+import { LIB as motionLIB } from '/motion/library.mjs';
+import * as clothLive from '/motion/cloth_live.mjs';
+import * as m_run from '/motion/moves/run.mjs';
+import * as m_run_front from '/motion/moves/run_front.mjs';
+import * as m_walk from '/motion/moves/walk.mjs';
+import * as m_walk_front from '/motion/moves/walk_front.mjs';
+import * as m_fall from '/motion/moves/fall.mjs';
+import * as m_crawl from '/motion/moves/crawl.mjs';
+import * as m_act_lie from '/motion/moves/act_lie.mjs';
+import * as m_idle from '/motion/moves/idle.mjs';
+import * as m_act_cheer from '/motion/moves/act_cheer.mjs';
+import { makeSandboxKit } from '/ep/char_face_test_v1/sandbox_faces.mjs';
+import { applyPolyHavenHDRI } from '/ep/sets_v3/pbr_assets.js';
+import { buildScissorsMesh } from '/ep/sets_v4/orchard_v4.js';
+
+// Non-destructive Sandbox v1 + Motion Styles library mount (zero edits to locked files!)
+const baseCastMap = Object.fromEntries(marathonSheet.CAST.map(sp => [sp.name, sp]));
+const { SANDBOX_FACES, buildSandboxSpecs } = makeSandboxKit({ char2d, memes, hairLib, headWear, faceGear, castkit });
+const sbSpecs = buildSandboxSpecs(baseCastMap);
+sbSpecs.runner_d = { ...baseCastMap.runner_d, faceShadow: true };
+// Raise judge_boater brim cleanly too (consistent with House Style brim clearance rules)
+sbSpecs.judge_boater = faceGear.withFace(
+  headWear.wear({ form: 'standard', face: 'standard', views: true, sideFarArm: true, faceShadow: true, name: 'judge_boater', label: 'Judge (Boater)', size: 'fat', outfit: 'groom' }, 'sidePart', {
+    col: '#6b5e54', hat: 'boater', hatCol: '#ecd088', bandCol: '#8a1f24', brimY: -60,
+  }),
+  { stache: 'imperial', col: '#6b5e54' }
+);
+
+const castIndex = { ...baseCastMap, ...sbSpecs };
+const memesMerged = { ...memes, MEMES: { ...memes.MEMES, ...SANDBOX_FACES } };
+const motion = {
+  LIB: motionLIB,
+  mods: { run: m_run, run_front: m_run_front, walk: m_walk, walk_front: m_walk_front, fall: m_fall, crawl: m_crawl, act_lie: m_act_lie, idle: m_idle, act_cheer: m_act_cheer },
+  cloth: clothLive,
+};
+initPuppets({ char2d, memes: memesMerged, memes2, memes3, bodies, cast, castkit, castIndex, grips, motion });
+
+const SANDBOX_PALE_DEF = `<linearGradient id="sbPale" x1="0" y1="0" x2="0" y2="1">` +
+  `<stop offset="0" stop-color="#f7f6f4"/><stop offset="0.6" stop-color="#ebeef2"/><stop offset="1" stop-color="#d5dbe4"/></linearGradient>`;
+
+const B2T = p => new THREE.Vector3(p[0], p[2], -p[1]);
+
+// Unique SVG ID scoping per rendered card (mandatory House Style hygiene!)
+let svgSeq = 0;
+function scopeSvgIds(svg, pfx) {
+  const ids = new Set([...svg.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+  if (!ids.size) return svg;
+  let out = svg;
+  for (const id of ids) {
+    const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out
+      .replace(new RegExp(`\\bid="${esc}"`, 'g'), `id="${pfx}${id}"`)
+      .replace(new RegExp(`url\\(#${esc}\\)`, 'g'), `url(#${pfx}${id})`)
+      .replace(new RegExp(`href="#${esc}"`, 'g'), `href="#${pfx}${id}"`);
+  }
+  return out;
+}
+
+// Soft feathered radial shadow texture (contact AO + elongated sun shadow)
+let aoTex = null;
+function getShadowTex() {
+  if (aoTex) return aoTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 6, 64, 64, 62);
+  gr.addColorStop(0.0, 'rgba(20,12,16,0.95)');
+  gr.addColorStop(0.5, 'rgba(24,16,20,0.48)');
+  gr.addColorStop(1.0, 'rgba(24,16,20,0.0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  aoTex = new THREE.CanvasTexture(c);
+  return aoTex;
+}
+
+function svgToTexture(svg, scale = 1.6) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = Math.round(CARD.W * scale);
+      c.height = Math.round(CARD.H * scale);
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      resolve(tex);
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+}
+
+let renderer = null;
+window.renderShot = async (cfg) => {
+  const { W, H, setModule, mode, cam, cards, hdriUrl, hdriStrength = 0.42, cardTint = '#ffffff', sunDir = [0.75, -0.58], attachScissors = null } = cfg;
+  if (!renderer) {
+    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.98;
+    document.body.appendChild(renderer.domElement);
+  }
+  renderer.setSize(W, H, false);
+
+  const scene = new THREE.Scene();
+  if (hdriUrl) await applyPolyHavenHDRI(THREE, renderer, scene, hdriUrl, Math.min(0.45, hdriStrength));
+
+  const mod = await import(setModule);
+  const setInfo = (await mod.build(THREE, scene, mode)) || {};
+
+  const aspect = W / H;
+  const fovV = cam.fov ?? (2 * Math.atan(18 / (cam.lens || 26)) * 180 / Math.PI);
+  const camera = new THREE.PerspectiveCamera(fovV, aspect, 0.08, 260);
+  camera.position.copy(B2T(cam.pos));
+  camera.lookAt(B2T(cam.aim));
+  camera.updateMatrixWorld(true);
+
+  const planeGeo = new THREE.PlaneGeometry(1, 1);
+  planeGeo.translate(0, 0.5 - (CARD.H - CARD.GY) / CARD.H, 0);
+  const sTex = getShadowTex();
+  // Elongated directional sun-vector ground shadow angle in Three.js XZ plane
+  const sunYaw = Math.atan2(sunDir[0], sunDir[1]);
+
+  for (const cd of cards) {
+    const entry = { puppet: 'cast:' + cd.who, height: cd.h ?? 1.72 };
+    const m = metrics(entry);
+    const k = entry.height / m.px;
+    const isMove = /^m:/.test(cd.pose || '');
+    const st = {
+      view: cd.view || 'front',
+      dir: cd.dir ?? 1,
+      pose: cd.pose || 'stand',
+      face: cd.face || 'standard',
+      mouth: cd.mouth || 'closed',
+      blink: false,
+      prop: cd.prop || null,
+      hand: cd.hand || 'R',
+      mt: cd.mt ?? 0,
+      lit: true,
+    };
+    let svg = svgFor(entry, st);
+    svg = svg.replace('<defs>', '<defs>' + SANDBOX_PALE_DEF);
+    svg = scopeSvgIds(svg, `c${++svgSeq}_`);
+    const tex = await svgToTexture(svg, cd.scale ?? 1.65);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      alphaTest: 0.05,
+      side: THREE.DoubleSide,
+      color: new THREE.Color(cd.tint || cardTint),
+    });
+    const mesh = new THREE.Mesh(planeGeo, mat);
+    const pos = B2T(cd.pos);
+    mesh.position.copy(pos);
+    mesh.scale.set(CARD.W * k, CARD.H * k, 1);
+    mesh.rotation.order = 'YXZ';
+
+    const lieStatic = !isMove && lieOf(st);
+    const lieMove = isMove && /^m:act_lie/.test(cd.pose);
+    if (lieStatic) {
+      const yawRad = (cd.lieYaw ?? 88) * Math.PI / 180;
+      mesh.rotation.set(-Math.PI / 2, 0, yawRad);
+      mesh.position.y += 0.045;
+      mesh.scale.set(CARD.W * k * 0.92, CARD.H * k * 0.88, 1);
+      const sblob = new THREE.Mesh(
+        new THREE.PlaneGeometry(entry.height * 0.50, entry.height * 1.05),
+        new THREE.MeshBasicMaterial({ map: sTex, transparent: true, opacity: 0.24, depthWrite: false })
+      );
+      sblob.rotation.order = 'YXZ'; sblob.rotation.set(-Math.PI / 2, 0, yawRad);
+      const offX = -Math.sin(yawRad) * entry.height * 0.44, offZ = -Math.cos(yawRad) * entry.height * 0.44;
+      sblob.position.set(pos.x + offX, pos.y + 0.012, pos.z + offZ);
+      scene.add(sblob);
+    } else {
+      mesh.rotation.y = Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z);
+      const hm = entry.height * 0.55;
+      const hd = Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z);
+      mesh.rotation.x = -Math.atan2(camera.position.y - (pos.y + hm), hd) * 0.40;
+
+      if (lieMove) {
+        // Horizontal settled act_lie/B Starfish body AO directly along the lying body!
+        const lsh = new THREE.Mesh(
+          new THREE.PlaneGeometry(entry.height * 1.05, entry.height * 0.36),
+          new THREE.MeshBasicMaterial({ map: sTex, transparent: true, opacity: 0.28, depthWrite: false })
+        );
+        lsh.rotation.x = -Math.PI / 2;
+        lsh.position.set(pos.x, pos.y + 0.014, pos.z);
+        scene.add(lsh);
+      } else {
+        // 1. Tight soft contact AO right under planted feet
+        const aoScale = cd.aoScale ?? 1.0;
+        const ao = new THREE.Mesh(
+          new THREE.PlaneGeometry(m.headPx * k * 1.05 * aoScale, m.headPx * k * 0.52 * aoScale),
+          new THREE.MeshBasicMaterial({ map: sTex, transparent: true, opacity: 0.34, depthWrite: false })
+        );
+        ao.rotation.x = -Math.PI / 2;
+        ao.position.set(pos.x, pos.y + 0.014, pos.z);
+        scene.add(ao);
+
+        // 2. Elongated directional sun-vector ground shadow matching tree/well shadows!
+        if (cd.castShadow !== false) {
+          const shLen = entry.height * 0.92;
+          const sh = new THREE.Mesh(
+            new THREE.PlaneGeometry(m.headPx * k * 0.72, shLen),
+            new THREE.MeshBasicMaterial({ map: sTex, transparent: true, opacity: 0.22, depthWrite: false })
+          );
+          sh.rotation.order = 'YXZ';
+          sh.rotation.set(-Math.PI / 2, sunYaw, 0);
+          sh.position.set(pos.x + Math.sin(sunYaw) * shLen * 0.40, pos.y + 0.011, pos.z + Math.cos(sunYaw) * shLen * 0.40);
+          scene.add(sh);
+        }
+      }
+    }
+    scene.add(mesh);
+
+    // Attach 3D beveled scissors DIRECTLY onto Judge Boater's reaching hand (ZERO floating scissors!)
+    if (attachScissors && cd.who === attachScissors.who && setInfo.metalSet) {
+      const q = poseHands(entry, st);
+      if (q && q.hands) {
+        const fistPx = q.hands[attachScissors.hand || 'R'];
+        const e = new THREE.Euler(mesh.rotation.x, mesh.rotation.y, 0, 'YXZ');
+        const ex = new THREE.Vector3(1, 0, 0).applyEuler(e);
+        const ey = new THREE.Vector3(0, 1, 0).applyEuler(e);
+        const en = new THREE.Vector3(0, 0, 1).applyEuler(e);
+        const u = (fistPx[0] - CARD.CX) * k;
+        const v = (CARD.GY - fistPx[1]) * k;
+        const worldHand = pos.clone().addScaledVector(ex, u).addScaledVector(ey, v).addScaledVector(en, 0.16);
+        const sg = buildScissorsMesh(THREE, setInfo.metalSet);
+        sg.position.copy(worldHand);
+        sg.scale.setScalar(attachScissors.scale ?? 1.0);
+        // Point blades LEFT & gently down toward Carvajal's trouser cuff, clearly IN FRONT of both arms!
+        sg.rotation.set(0, Math.PI, attachScissors.angle ?? 0.56);
+        scene.add(sg);
+      }
+    }
+  }
+
+  renderer.render(scene, camera);
+  return { ok: true, cards: cards.length };
+};
+window.__v3Ready = true;
+</script>
+</body>
+</html>

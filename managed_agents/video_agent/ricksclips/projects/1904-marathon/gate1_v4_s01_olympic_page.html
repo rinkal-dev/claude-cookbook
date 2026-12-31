@@ -1,0 +1,263 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Gate 1 v4 — S01_olympic (01.10-02.74s / 49f)</title>
+  <style>
+    @font-face { font-family: 'Cinzel'; font-weight: 700; src: url('/ep/assets/fonts/Cinzel_700.ttf') format('truetype'); }
+    @font-face { font-family: 'Cinzel'; font-weight: 900; src: url('/ep/assets/fonts/Cinzel_900.ttf') format('truetype'); }
+    @font-face { font-family: 'Fraunces'; font-weight: 700; src: url('/ep/assets/fonts/Fraunces_700.ttf') format('truetype'); }
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #181818; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script type="module">
+import * as THREE from '/kit/vendor/three.module.js';
+import { initPuppets, svgFor, metrics, CARD } from '/kit/puppets.mjs';
+import * as char2d from '/puppets/char2d.mjs';
+import * as memes from '/puppets/memes.mjs';
+import * as memes2 from '/puppets/memes2.mjs';
+import * as memes3 from '/puppets/memes3.mjs';
+import * as bodies from '/puppets/bodies.mjs';
+import * as cast from '/puppets/cast.mjs';
+import * as castkit from '/puppets/castkit.mjs';
+import * as grips from '/puppets/grips.mjs';
+import * as hairLib from '/puppets/hair_lib.mjs';
+import * as headWear from '/puppets/head_wear.mjs';
+import * as faceGear from '/puppets/face_gear.mjs';
+import * as marathonSheet from '/puppets/sheets/marathon.mjs';
+import { LIB as motionLIB } from '/motion/library.mjs';
+import * as clothLive from '/motion/cloth_live.mjs';
+import * as m_idle from '/motion/moves/idle.mjs';
+import * as m_act_cheer from '/motion/moves/act_cheer.mjs';
+import { makeSandboxKit } from '/ep/char_face_test_v1/sandbox_faces.mjs';
+import { applyPolyHavenHDRI } from '/ep/sets_v3/pbr_assets.js';
+import { build as buildStadium } from '/ep/sets_v4/stadium_v4.js';
+import { upgradeMittenHands } from '/ep/cast/fingered_hands.mjs';
+
+const baseCastMap = Object.fromEntries(marathonSheet.CAST.map(sp => [sp.name, sp]));
+const { SANDBOX_FACES, buildSandboxSpecs } = makeSandboxKit({ char2d, memes, hairLib, headWear, faceGear, castkit });
+const sbSpecs = buildSandboxSpecs(baseCastMap);
+sbSpecs.runner_d = { ...baseCastMap.runner_d, faceShadow: true };
+sbSpecs.judge_boater = faceGear.withFace(
+  headWear.wear({ form: 'standard', face: 'standard', views: true, sideFarArm: true, faceShadow: true, name: 'judge_boater', label: 'Judge (Boater)', size: 'fat', outfit: 'groom' }, 'sidePart', {
+    col: '#6b5e54', hat: 'boater', hatCol: '#ecd088', bandCol: '#8a1f24', brimY: -60,
+  }),
+  { stache: 'imperial', col: '#6b5e54' }
+);
+const castIndex = { ...baseCastMap, ...sbSpecs };
+const memesMerged = { ...memes, MEMES: { ...memes.MEMES, ...SANDBOX_FACES } };
+const motion = { LIB: motionLIB, mods: { idle: m_idle, act_cheer: m_act_cheer }, cloth: clothLive };
+initPuppets({ char2d, memes: memesMerged, memes2, memes3, bodies, cast, castkit, castIndex, grips, motion });
+
+const SANDBOX_PALE_DEF = `<linearGradient id="sbPale" x1="0" y1="0" x2="0" y2="1">` +
+  `<stop offset="0" stop-color="#f7f6f4"/><stop offset="0.6" stop-color="#ebeef2"/><stop offset="1" stop-color="#d5dbe4"/></linearGradient>`;
+const B2T = p => new THREE.Vector3(p[0], p[2], -p[1]);
+
+let svgSeq = 0;
+function scopeSvgIds(svg, pfx) {
+  const ids = new Set([...svg.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+  if (!ids.size) return svg;
+  let out = svg;
+  for (const id of ids) {
+    const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out
+      .replace(new RegExp(`\\bid="${esc}"`, 'g'), `id="${pfx}${id}"`)
+      .replace(new RegExp(`url\\(#${esc}\\)`, 'g'), `url(#${pfx}${id})`)
+      .replace(new RegExp(`href="#${esc}"`, 'g'), `href="#${pfx}${id}"`);
+  }
+  return out;
+}
+
+function svgToTexture(svg, scale = 1.45) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = Math.round(CARD.W * scale);
+      c.height = Math.round(CARD.H * scale);
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      resolve(tex);
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+}
+
+// Diegetic 1904 Francis Field stadium gantry banner using REAL Cinzel 900 font (zero captions/overlays!)
+function makeOlympicBannerTex() {
+  const c = document.createElement('canvas'); c.width = 1400; c.height = 180;
+  const g = c.getContext('2d');
+  g.fillStyle = '#efe5cf'; g.fillRect(0, 0, 1400, 180);
+  g.strokeStyle = '#8b2722'; g.lineWidth = 10; g.strokeRect(8, 8, 1384, 164);
+  g.strokeStyle = '#334d72'; g.lineWidth = 4; g.strokeRect(20, 20, 1360, 140);
+  g.fillStyle = '#1f1612'; g.textAlign = 'center';
+  g.font = '900 58px Cinzel, Fraunces, Georgia, serif';
+  g.fillText('1904 OLYMPIC MARATHON', 700, 96);
+  g.fillStyle = '#8b2722';
+  g.font = '700 28px Fraunces, Georgia, serif';
+  g.fillText('FRANCIS FIELD  ·  ST. LOUIS', 700, 142);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+const RUNNERS_DEF = [
+  { who: 'hicks',    pos: [-2.4, 0.2, 0], h: 1.70, view: 'front', pose: 'm:idle/C', mt0: 0.2, dir: 1,  face: 'run_stoic_grit' },
+  { who: 'lorz',     pos: [-1.1, 0.1, 0], h: 1.72, view: '34',    pose: 'hands_hips',         dir: 1,  face: 'lorz_cheeky_smirk' },
+  { who: 'runner_a', pos: [0.2,  0.2, 0], h: 1.66, view: 'front', pose: 'm:idle/A', mt0: 0.1, dir: 1,  face: 'run_sun_squint' },
+  { who: 'runner_b', pos: [1.4,  0.1, 0], h: 1.70, view: 'front', pose: 'm:idle/B', mt0: 0.4, dir: -1, face: 'run_strained_push' },
+  { who: 'runner_c', pos: [2.6,  0.2, 0], h: 1.66, view: '34',    pose: 'm:idle/A', mt0: 0.7, dir: -1, face: 'run_stoic_grit' },
+  { who: 'carvajal', pos: [-3.4, 0.3, 0], h: 1.64, view: '34',    pose: 'shrug',              dir: 1,  face: 'carvajal_cheerful' },
+  { who: 'runner_d', pos: [-1.8, 1.6, 0], h: 1.70, view: 'front', pose: 'm:idle/C', mt0: 0.5, dir: 1,  face: 'run_weary_glance' },
+  { who: 'runner_a', pos: [-0.4, 1.7, 0], h: 1.66, view: 'front', pose: 'm:idle/A', mt0: 0.6, dir: 1,  face: 'run_stoic_grit' },
+  { who: 'runner_c', pos: [0.9,  1.6, 0], h: 1.66, view: '34',    pose: 'm:idle/B', mt0: 0.3, dir: -1, face: 'run_sun_squint' },
+  { who: 'runner_b', pos: [2.2,  1.8, 0], h: 1.68, view: 'front', pose: 'm:idle/C', mt0: 0.1, dir: -1, face: 'run_heavy_daze' },
+  { who: 'judge_boater', pos: [-2.18, -1.10, 0], h: 1.80, view: '34', pose: 'point_up', dir: 1, face: 'k:smug' },
+];
+
+let aoTex = null;
+function getShadowTex() {
+  if (aoTex) return aoTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 6, 64, 64, 62);
+  gr.addColorStop(0.0, 'rgba(20,12,16,0.95)');
+  gr.addColorStop(0.5, 'rgba(24,16,20,0.48)');
+  gr.addColorStop(1.0, 'rgba(24,16,20,0.0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  aoTex = new THREE.CanvasTexture(c);
+  return aoTex;
+}
+
+let state = null;
+const W = 720, H = 1280;
+
+window.initOlympic = async () => {
+  await Promise.all([
+    document.fonts.load('900 58px Cinzel'),
+    document.fonts.load('700 28px Fraunces'),
+  ]);
+  await document.fonts.ready;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.96;
+  renderer.setSize(W, H, false);
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  await applyPolyHavenHDRI(THREE, renderer, scene, '/ep/assets/look_light/hdris/lonely_road_afternoon_puresky_1k.hdr', 0.42);
+  const bannerTex = makeOlympicBannerTex();
+  const stadInfo = await buildStadium(THREE, scene, 'olympic_aerial', { bannerTex });
+  renderer.shadowMap.needsUpdate = true;
+
+  const planeGeo = new THREE.PlaneGeometry(1, 1);
+  planeGeo.translate(0, 0.5 - (CARD.H - CARD.GY) / CARD.H, 0);
+  const sTex = getShadowTex();
+  const sunYaw = Math.atan2(0.75, -0.58);
+
+  const cards = [];
+  for (const cd of RUNNERS_DEF) {
+    const entry = { puppet: 'cast:' + cd.who, height: cd.h };
+    const m = metrics(entry);
+    const k = entry.height / m.px;
+    let svg = svgFor(entry, { view: cd.view, dir: cd.dir, pose: cd.pose, face: cd.face, mouth: 'closed', blink: false, mt: cd.mt0 ?? 0, lit: true });
+    svg = svg.replace('<defs>', '<defs>' + SANDBOX_PALE_DEF);
+    // Apply episode-local articulated fingered hands (look_override.json global rule!)
+    svg = upgradeMittenHands(svg, { pose: 'open', scale: 1.04 });
+    svg = scopeSvgIds(svg, `oly_${++svgSeq}_`);
+    const tex = await svgToTexture(svg, 1.45);
+    const mesh = new THREE.Mesh(
+      planeGeo,
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, color: '#fffaf2' })
+    );
+    const pos = B2T(cd.pos);
+    mesh.position.copy(pos);
+    mesh.scale.set(CARD.W * k, CARD.H * k, 1);
+    mesh.rotation.order = 'YXZ';
+    scene.add(mesh);
+
+    // Contact AO + directional sun-vector ground shadow
+    const ao = new THREE.Mesh(
+      new THREE.PlaneGeometry(m.headPx * k * 1.05, m.headPx * k * 0.52),
+      new THREE.MeshBasicMaterial({ map: sTex, transparent: true, opacity: 0.34, depthWrite: false })
+    );
+    ao.rotation.x = -Math.PI / 2; ao.position.set(pos.x, pos.y + 0.014, pos.z); scene.add(ao);
+    const shLen = entry.height * 0.92;
+    const sh = new THREE.Mesh(
+      new THREE.PlaneGeometry(m.headPx * k * 0.72, shLen),
+      new THREE.MeshBasicMaterial({ map: sTex, transparent: true, opacity: 0.22, depthWrite: false })
+    );
+    sh.rotation.order = 'YXZ'; sh.rotation.set(-Math.PI / 2, sunYaw, 0);
+    sh.position.set(pos.x + Math.sin(sunYaw) * shLen * 0.40, pos.y + 0.011, pos.z + Math.cos(sunYaw) * shLen * 0.40);
+    scene.add(sh);
+
+    cards.push({ mesh, pos, baseSy: CARD.H * k, phase: cd.pos[0] * 1.3 + (cd.mt0 ?? 0) * 5.0 });
+  }
+
+  const camera = new THREE.PerspectiveCamera(2 * Math.atan(18 / 23) * 180 / Math.PI, W / H, 0.08, 260);
+  state = { renderer, scene, camera, stadInfo, cards };
+  return {
+    ok: true,
+    fontAudit: { cinzel900: document.fonts.check('900 58px Cinzel'), fraunces700: document.fonts.check('700 28px Fraunces') },
+    cards: cards.length,
+  };
+};
+
+function easeInOutQuad(x) {
+  return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+}
+
+// High sweeping diagonal aerial crane-glide (f0033-f0082 = 1.633s @ 30fps, continuous energy straight into S01b!)
+window.renderOlympicAt = (t) => {
+  const { renderer, scene, camera, stadInfo, cards } = state;
+  const p = easeInOutQuad(t);
+
+  const pos0 = [4.4, -10.8, 5.25], pos1 = [-2.0, -7.8, 4.10];
+  const aim0 = [-0.4, 3.6, 1.45], aim1 = [0.2, 2.4, 1.25];
+  const fov0 = 2 * Math.atan(18 / 23) * 180 / Math.PI;
+  const fov1 = 2 * Math.atan(18 / 25) * 180 / Math.PI;
+
+  const camB = [pos0[0] + (pos1[0] - pos0[0]) * p, pos0[1] + (pos1[1] - pos0[1]) * p, pos0[2] + (pos1[2] - pos0[2]) * p];
+  const aimB = [aim0[0] + (aim1[0] - aim0[0]) * p, aim0[1] + (aim1[1] - aim0[1]) * p, aim0[2] + (aim1[2] - aim0[2]) * p];
+
+  camera.fov = fov0 + (fov1 - fov0) * p;
+  camera.updateProjectionMatrix();
+  camera.position.copy(B2T(camB));
+  camera.lookAt(B2T(aimB));
+  camera.updateMatrixWorld(true);
+
+  // Subtle living runner bounce/breathing + billboard facing camera
+  for (const c of cards) {
+    c.mesh.rotation.y = Math.atan2(camera.position.x - c.pos.x, camera.position.z - c.pos.z);
+    c.mesh.scale.y = c.baseSy * (1.0 + Math.sin(t * Math.PI * 3.0 + c.phase) * 0.015);
+  }
+  // Bleacher crowd wave + fluttering flags & pennant triangles
+  const timeS = t * 1.633;
+  for (const sp of stadInfo.crowdGroups) {
+    sp.g.position.y = sp.baseY + Math.max(0, Math.sin(timeS * 4.8 + sp.phase)) * 0.14;
+  }
+  if (stadInfo.flag) stadInfo.flag.rotation.y = Math.sin(timeS * 6.5) * 0.18;
+  stadInfo.triMeshes.forEach((tri, idx) => { tri.rotation.z = Math.sin(timeS * 5.2 + idx * 0.6) * 0.10; });
+
+  renderer.render(scene, camera);
+  return { p };
+};
+
+window.__olyReady = true;
+</script>
+</body>
+</html>

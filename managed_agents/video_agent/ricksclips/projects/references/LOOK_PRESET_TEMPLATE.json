@@ -1,0 +1,128 @@
+{
+  "preset_name": "restrained_realism_template_v1",
+  "mode": "shared_reusable_template_non_destructive_override",
+  "copy_per_episode_to": "projects/<episode>/LOOK_PRESET.json",
+  "based_on": "12 reference videos (2 flops vs 10 hits) in refs/",
+  "reference_targets": {
+    "hit_mean_y": 0.409,
+    "hit_mean_sat": 0.429,
+    "hit_sat_p90_cap": 0.731,
+    "hit_mean_edge_density": 0.144,
+    "hit_mean_p1_black_floor": 0.072,
+    "hit_mean_vignette": 0.887
+  },
+  "global_caps": {
+    "hdri_strength_cap": 0.45,
+    "world_saturation_cap": 0.48,
+    "accent_saturation_cap": 0.78,
+    "shadow_black_floor_p1": 0.08,
+    "shadow_wrap_softness": 0.65,
+    "vignette_corner_to_center": 0.82,
+    "exposure": 1.02,
+    "tone_mapping": "ACESFilmic",
+    "debug_labels": false,
+    "burned_in_captions": false
+  },
+  "light_chapters": {
+    "desk_opening_kf1": {
+      "key_color": "#fff0d2",
+      "key_intensity": 2.35,
+      "fill_sky": "#fff4e0",
+      "fill_ground": "#6e513b",
+      "fill_intensity": 1.28,
+      "background_tint": "#cbb38d"
+    },
+    "road_afternoon_kf2_kf3": {
+      "key_color": "#ffe2aa",
+      "key_intensity": 2.55,
+      "fill_sky": "#c6def5",
+      "fill_ground": "#c1925c",
+      "fill_intensity": 1.22,
+      "fog_color": "#e5c592",
+      "fog_range_m": [24, 92]
+    },
+    "stadium_afternoon_kf4": {
+      "key_color": "#ffe9c6",
+      "key_intensity": 2.40,
+      "fill_sky": "#c2dcf4",
+      "fill_ground": "#a87e54",
+      "fill_intensity": 1.26,
+      "fog_color": "#e8caa0",
+      "fog_range_m": [22, 85]
+    },
+    "orchard_dappled_kf5": {
+      "key_color": "#fff0cc",
+      "key_intensity": 2.35,
+      "fill_sky": "#c2e2f8",
+      "fill_ground": "#5f7e40",
+      "fill_intensity": 1.30,
+      "fog_color": "#dfd8b8",
+      "fog_range_m": [20, 78]
+    },
+    "desk_payoff_dusk_kf6": {
+      "key_color": "#ffd18c",
+      "key_intensity": 2.45,
+      "fill_sky": "#e7c9a0",
+      "fill_ground": "#5f4331",
+      "fill_intensity": 1.18,
+      "background_tint": "#73543e"
+    }
+  },
+  "allowlist_surfaces": {
+    "vintage_touring_car": {
+      "enabled": true,
+      "roughness": 0.34,
+      "metalness": 0.22,
+      "clearcoat": 0.45,
+      "bevel_edges": true,
+      "rim_glint_cap": 0.40
+    },
+    "glass_bottles_and_cup": {
+      "enabled": true,
+      "roughness": 0.16,
+      "metalness": 0.08,
+      "specular_cap": 0.55,
+      "keep_skull_label_opaque": true
+    },
+    "gold_medal_and_trophy": {
+      "enabled": true,
+      "color": "#f0bc30",
+      "roughness": 0.30,
+      "metalness": 0.28,
+      "emissive_floor": "#593b00",
+      "emissive_intensity": 0.16,
+      "rim_glint_cap": 0.45
+    },
+    "road_and_track_ground": {
+      "enabled": true,
+      "procedural_grain_px": 1024,
+      "bump_scale": 0.03,
+      "shoulder_grass_tufts": true,
+      "roughness": 0.94
+    },
+    "wood_desk_crates_and_posts": {
+      "enabled": true,
+      "plank_grain": true,
+      "bump_scale": 0.02,
+      "bevel_edges": true,
+      "roughness": 0.62
+    },
+    "sky_clouds_and_haze": {
+      "enabled": true,
+      "layered_cumulus": true,
+      "horizon_haze": true,
+      "clustered_tree_foliage_and_bark": true
+    }
+  },
+  "untouched_locked": [
+    "RicksClips_V1.1_1_skill/",
+    "RicksClips_V1.1_2_character_views/",
+    "RicksClips_V1.1_3_character_sheets/",
+    "Music/",
+    "SFX/",
+    "projects/1904-marathon/",
+    "2d_character_cards_and_faces",
+    "crowd_readability",
+    "marathon_1904_master_v1.wav"
+  ]
+}

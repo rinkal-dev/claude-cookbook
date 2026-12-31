@@ -1,0 +1,476 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>S02 v2 Part 2A — 1904 Start Line Ground Weave (08.34-09.64s / 39f)</title>
+  <style>
+    @font-face { font-family: 'Cinzel'; font-weight: 700; src: url('/ep/assets/fonts/Cinzel_700.ttf') format('truetype'); }
+    @font-face { font-family: 'Cinzel'; font-weight: 900; src: url('/ep/assets/fonts/Cinzel_900.ttf') format('truetype'); }
+    @font-face { font-family: 'Fraunces'; font-weight: 700; src: url('/ep/assets/fonts/Fraunces_700.ttf') format('truetype'); }
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #1e1a16; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script type="module">
+import * as THREE from '/kit/vendor/three.module.js';
+import { initPuppets, svgFor, metrics, CARD } from '/kit/puppets.mjs';
+import * as char2d from '/puppets/char2d.mjs';
+import * as memes from '/puppets/memes.mjs';
+import * as memes2 from '/puppets/memes2.mjs';
+import * as memes3 from '/puppets/memes3.mjs';
+import * as bodies from '/puppets/bodies.mjs';
+import * as cast from '/puppets/cast.mjs';
+import * as castkit from '/puppets/castkit.mjs';
+import * as grips from '/puppets/grips.mjs';
+import * as hairLib from '/puppets/hair_lib.mjs';
+import * as headWear from '/puppets/head_wear.mjs';
+import * as faceGear from '/puppets/face_gear.mjs';
+import * as outfitLib from '/puppets/outfit_lib.mjs';
+import * as marathonSheet from '/puppets/sheets/marathon.mjs';
+import { LIB as motionLIB } from '/motion/library.mjs';
+import * as clothLive from '/motion/cloth_live.mjs';
+import * as m_idle from '/motion/moves/idle.mjs';
+import { applyPolyHavenHDRI } from '/ep/sets_v3/pbr_assets.js';
+import { build as buildStadium1904 } from '/ep/sets_v4/stadium_1904_v2.js';
+import { upgradeMittenHands } from '/ep/cast/fingered_hands.mjs';
+
+const { INK, brush } = char2d;
+const { ell, f1 } = memes;
+
+// Clean pre-race calm/focused/alert expressions ONLY (ZERO sweat, ZERO exhaustion, ZERO anger, ZERO blank stares!)
+const brow = (x0, y0, qx, qy, x1, y1, w = 6.6) => brush(x0, y0, qx, qy, x1, y1, w, { bias: 0.45, tip: 0.32 });
+const PRE_RACE_FACES = {
+  pre_calm_focus: (cx, hy) => {
+    const o = [];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 31, ey = hy - 12;
+      o.push(ell(ex, ey, 7.6, 9.8, INK));
+      o.push(ell(ex - 2.3, ey - 3.0, 2.2, 2.4, '#f4efe4'));
+      o.push(brow(ex - s * 14, ey - 18, ex, ey - 21, ex + s * 14, ey - 19, 6.4));
+    }
+    o.push(brush(cx - 12, hy + 40, cx, hy + 39, cx + 12, hy + 40, 4.8, { tip: 0.45 }));
+    return { over: o };
+  },
+  pre_quiet_grit: (cx, hy) => {
+    const o = [];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 31, ey = hy - 11;
+      o.push(`<path d="M${f1(ex - 11)},${f1(ey - 1)} A11,9 0 0,0 ${f1(ex + 11)},${f1(ey - 1)} Z" fill="${INK}"/>`);
+      o.push(brush(ex - s * 14, ey - 2, ex, ey - 4, ex + s * 14, ey - 1, 4.8, { tip: 0.45 }));
+      o.push(brow(ex - s * 15, ey - 18, ex, ey - 18, ex + s * 15, ey - 13, 6.8));
+    }
+    o.push(brush(cx - 13, hy + 41, cx, hy + 39, cx + 13, hy + 41, 5.0, { tip: 0.45 }));
+    return { over: o };
+  },
+  pre_alert_ready: (cx, hy) => {
+    const o = [];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 31, ey = hy - 12;
+      o.push(ell(ex, ey, 8.2, 10.6, INK));
+      o.push(ell(ex - 2.4, ey - 3.2, 2.5, 2.8, '#f4efe4'));
+      o.push(brow(ex - s * 15, ey - 22, ex, ey - 28, ex + s * 15, ey - 22, 6.4));
+    }
+    o.push(brush(cx - 11, hy + 40, cx, hy + 42, cx + 11, hy + 39, 4.8, { tip: 0.42 }));
+    return { over: o };
+  },
+  pre_nervous_ready: (cx, hy) => {
+    const o = [];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 31, ey = hy - 12;
+      o.push(ell(ex, ey, 7.6, 10.0, INK));
+      o.push(ell(ex - 2.1, ey - 2.8, 2.1, 2.4, '#f4efe4'));
+      o.push(brow(ex - s * 14, ey - 24, ex, ey - 23, ex + s * 14, ey - 18, 6.2));
+    }
+    o.push(brush(cx - 9, hy + 41, cx, hy + 40, cx + 9, hy + 41, 4.6, { tip: 0.46 }));
+    return { over: o };
+  },
+  pre_steady_resolve: (cx, hy) => {
+    const o = [];
+    for (const s of [-1, 1]) {
+      const ex = cx + s * 31, ey = hy - 12;
+      o.push(ell(ex, ey + 1, 7.2, 8.8, INK));
+      o.push(brow(ex - s * 14, ey - 17, ex, ey - 19, ex + s * 14, ey - 16, 6.8));
+    }
+    o.push(brush(cx - 11, hy + 43, cx, hy + 43, cx + 11, hy + 42, 4.6, { tip: 0.45 }));
+    return { over: o };
+  },
+};
+
+// Muted historical 1904 cotton singlet/shorts outfits with weathered paper bibs (NO neon/modern colors!)
+const { O, SKIN } = outfitLib;
+const make1904Runner = (key, bib, singletCol, shortsCol, bibPaper = '#dfd5c0') =>
+  O(key, `1904 Runner #${bib}`, 'Sport', 'm', [singletCol, shortsCol, bibPaper], [
+    ['tank', SKIN],
+    ['raceBib', bib, bibPaper],
+    ['sideStripes', 'b', 2],
+    ['belt', 'b', 'none', 0.84],
+  ]);
+
+// Muted episode-local re-skins of locked heroes + 16 distinct 1904 cotton runner extras
+const RUNNER_OUTFITS = [
+  ['s02_hicks',  '20', '#ddd4c2', '#6f3e3b'], // Thomas Hicks: unbleached cotton / washed maroon
+  ['s02_lorz',   '11', '#3f4f68', '#dcd4c2'], // Fred Lorz: faded navy / off-white
+  ['s02_r01',    '4',  '#7c8083', '#3f464d'], // slate grey
+  ['s02_r02',    '7',  '#8c5b48', '#d6cbb6'], // washed terracotta/rust
+  ['s02_r03',    '14', '#58644f', '#d5ccb8'], // muted olive
+  ['s02_r04',    '28', '#685966', '#d8d0c0'], // faded plum-grey
+  ['s02_r05',    '9',  '#d5cbb6', '#464d56'], // off-white / charcoal
+  ['s02_r06',    '16', '#475563', '#cfc5b0'], // muted steel blue
+  ['s02_r07',    '22', '#703f3d', '#cfc4b0'], // washed maroon
+  ['s02_r08',    '3',  '#9e9178', '#45433e'], // dusty khaki
+  ['s02_r09',    '19', '#5a5f53', '#cfc6b3'], // sage charcoal
+  ['s02_r10',    '25', '#d8cfbd', '#3f4a5c'], // cream / faded navy
+  ['s02_r11',    '6',  '#6a5748', '#d6cbb7'], // dusty brown
+  ['s02_r12',    '12', '#5c6670', '#d8cfbc'], // slate blue-grey
+  ['s02_r13',    '31', '#814e45', '#d2c7b3'], // muted oxblood
+  ['s02_r14',    '18', '#cfc7b5', '#585c4f'], // unbleached / olive
+  ['s02_r15',    '8',  '#4b4f54', '#cbc1ac'], // charcoal cotton
+  ['s02_r16',    '24', '#7e7663', '#42403c'], // faded moss-khaki
+];
+for (const [key, bib, a, b] of RUNNER_OUTFITS) make1904Runner(key, bib, a, b);
+
+// Also register a muted historical grandad shirt for Félix Carvajal (preserves his locked silhouette + kepi!)
+const mkRunnerSpec = (name, size, outfit, hair, hairCol, extra = {}) => {
+  let sp = headWear.wear({
+    form: 'standard', face: 'standard', views: true, sideFarArm: true, faceShadow: true,
+    name, label: name, size, outfit,
+  }, hair, { col: hairCol, ...(extra.hat || {}) });
+  if (extra.face) sp = faceGear.withFace(sp, { ...extra.face, col: extra.face.col || hairCol });
+  return sp;
+};
+
+const baseCastMap = Object.fromEntries(marathonSheet.CAST.map(sp => [sp.name, sp]));
+const localSpecs = {
+  ...baseCastMap,
+  // Locked heroes with episode-local muted cotton tones & warm face shading
+  s02_hicks: mkRunnerSpec('s02_hicks', 'thin', 's02_hicks', 'slickBack', '#3d2c22', { face: { beard: 'stubble' } }),
+  s02_lorz: mkRunnerSpec('s02_lorz', 'standard', 's02_lorz', 'sidePart', '#4a3120', { face: { stache: 'pencil' } }),
+  s02_carvajal: mkRunnerSpec('s02_carvajal', 'thin', 'grandad', 'curlyCrop', '#2c221d', {
+    hat: { hat: 'kepi', hatCol: '#344762', bandCol: '#c6a44e', brimY: -66 },
+    face: { stache: 'chevron' },
+  }),
+  // 16 distinct 1904 marathon competitors (varied hair, builds, period moustaches!)
+  s02_r01: mkRunnerSpec('s02_r01', 'thin',     's02_r01', 'buzz',       '#3a2e26'),
+  s02_r02: mkRunnerSpec('s02_r02', 'standard', 's02_r02', 'curlyCrop',  '#5b3d28', { face: { stache: 'chevron' } }),
+  s02_r03: mkRunnerSpec('s02_r03', 'thin',     's02_r03', 'sidePart',   '#2c2420'),
+  s02_r04: mkRunnerSpec('s02_r04', 'standard', 's02_r04', 'cowlick',    '#6b4c32', { face: { stache: 'pencil' } }),
+  s02_r05: mkRunnerSpec('s02_r05', 'fat',      's02_r05', 'combOver',   '#5d4e42', { face: { stache: 'handlebar' } }),
+  s02_r06: mkRunnerSpec('s02_r06', 'standard', 's02_r06', 'pompadour',  '#3c2a1f'),
+  s02_r07: mkRunnerSpec('s02_r07', 'thin',     's02_r07', 'slickBack',  '#26201e', { face: { stache: 'pencil' } }),
+  s02_r08: mkRunnerSpec('s02_r08', 'standard', 's02_r08', 'bowlCut',    '#6f563e'),
+  s02_r09: mkRunnerSpec('s02_r09', 'thin',     's02_r09', 'baldTufts',  '#7c6c5f', { face: { stache: 'walrus' } }),
+  s02_r10: mkRunnerSpec('s02_r10', 'standard', 's02_r10', 'sidePart',   '#4a392b'),
+  s02_r11: mkRunnerSpec('s02_r11', 'fat',      's02_r11', 'buzz',       '#322923', { face: { beard: 'stubble' } }),
+  s02_r12: mkRunnerSpec('s02_r12', 'thin',     's02_r12', 'curlyCrop',  '#4b3424'),
+  s02_r13: mkRunnerSpec('s02_r13', 'standard', 's02_r13', 'cowlick',    '#3a2a1e', { face: { stache: 'chevron' } }),
+  s02_r14: mkRunnerSpec('s02_r14', 'thin',     's02_r14', 'slickBack',  '#5b4a3a'),
+  s02_r15: mkRunnerSpec('s02_r15', 'standard', 's02_r15', 'combOver',   '#3d322b', { face: { stache: 'pencil' } }),
+  s02_r16: mkRunnerSpec('s02_r16', 'thin',     's02_r16', 'sidePart',   '#6e5742'),
+};
+
+const memesMerged = { ...memes, MEMES: { ...memes.MEMES, ...PRE_RACE_FACES } };
+const motion = { LIB: motionLIB, mods: { idle: m_idle }, cloth: clothLive };
+initPuppets({ char2d, memes: memesMerged, memes2, memes3, bodies, cast, castkit, castIndex: localSpecs, grips, motion });
+
+// Warm sunlit skin palettes (~12% richer parchment-tan so heads melt naturally into 1904 Missouri sun!)
+const SKIN_TONES = [
+  ['#eed9bd', '#dcbf9a', '#ba9a76'], // sunlit fair warm
+  ['#e8d0ad', '#d4b58c', '#b08e68'], // warm cream-tan
+  ['#e0c39a', '#c9a476', '#a17c54'], // olive-warm Mediterranean
+  ['#ecd5b7', '#d8ba98', '#b59372'], // soft rosy-parchment
+  ['#d8b68c', '#bf986b', '#966f46'], // sunlit bronze-tan
+  ['#e5cfa9', '#cfb38d', '#ac8d6c'], // dusty warm ivory
+];
+
+// Tightly packed shoulder-to-shoulder, slightly staggered 1904 start-line formation (CENTER TRACK ONLY, ZERO officials!)
+// NOTE: dir = 1 on ALL numbered bibs so zero numbers ever mirror backward!
+// NOTE: NO `m:idle/C` sideways-turned wobbly legs — forward-facing athletic stances ready for the starting gun!
+const RUNNERS_DEF = [
+  // Row 0 — front line right behind faint chalk start line (7 runners packed shoulder-to-shoulder!)
+  { who: 's02_carvajal', pos: [-2.22, 0.22, 0], h: 1.63, view: '34',    pose: 'm:idle/B',    mt0: 0.35, face: 'pre_calm_focus',     skin: 2, row: 0 },
+  { who: 's02_r03',      pos: [-1.48, 0.16, 0], h: 1.69, view: 'front', pose: 'm:idle/A',    mt0: 0.10, face: 'pre_alert_ready',    skin: 0, row: 0 },
+  { who: 's02_hicks',    pos: [-0.74, 0.04, 0], h: 1.71, view: 'front', pose: 'm:idle/A',    mt0: 0.55, face: 'pre_quiet_grit',     skin: 1, row: 0 },
+  { who: 's02_r01',      pos: [ 0.00, 0.18, 0], h: 1.67, view: 'front', pose: 'stand',       mt0: 0.22, face: 'pre_steady_resolve', skin: 3, row: 0 },
+  { who: 's02_lorz',     pos: [ 0.74, 0.06, 0], h: 1.74, view: 'front', pose: 'hands_hips',  mt0: 0.48, face: 'pre_alert_ready',    skin: 0, row: 0 },
+  { who: 's02_r02',      pos: [ 1.50, 0.18, 0], h: 1.70, view: 'front', pose: 'm:idle/B',    mt0: 0.74, face: 'pre_calm_focus',     skin: 4, row: 0 },
+  { who: 's02_r07',      pos: [ 2.24, 0.26, 0], h: 1.66, view: 'front', pose: 'm:idle/A',    mt0: 0.05, face: 'pre_nervous_ready',  skin: 5, row: 0 },
+
+  // Row 1 — tightly staggered in gaps behind front line (6 runners)
+  { who: 's02_r04',      pos: [-1.86, 0.96, 0], h: 1.73, view: 'front', pose: 'm:idle/A',    mt0: 0.62, face: 'pre_calm_focus',     skin: 1, row: 1 },
+  { who: 's02_r05',      pos: [-1.12, 0.92, 0], h: 1.76, view: 'front', pose: 'stand',       mt0: 0.18, face: 'pre_steady_resolve', skin: 3, row: 1 },
+  { who: 's02_r06',      pos: [-0.38, 0.88, 0], h: 1.71, view: '34',    pose: 'm:idle/B',    mt0: 0.82, face: 'pre_quiet_grit',     skin: 0, row: 1 },
+  { who: 's02_r08',      pos: [ 0.36, 0.94, 0], h: 1.68, view: 'front', pose: 'm:idle/A',    mt0: 0.40, face: 'pre_nervous_ready',  skin: 2, row: 1 },
+  { who: 's02_r09',      pos: [ 1.12, 0.90, 0], h: 1.75, view: 'front', pose: 'stand',       mt0: 0.12, face: 'pre_steady_resolve', skin: 5, row: 1 },
+  { who: 's02_r10',      pos: [ 1.88, 0.98, 0], h: 1.72, view: 'front', pose: 'm:idle/B',    mt0: 0.66, face: 'pre_calm_focus',     skin: 1, row: 1 },
+
+  // Row 2 — dense back pack creating historic crowded depth (6 runners)
+  { who: 's02_r11',      pos: [-2.08, 1.78, 0], h: 1.75, view: 'front', pose: 'm:idle/A',    mt0: 0.28, face: 'pre_quiet_grit',     skin: 4, row: 2 },
+  { who: 's02_r12',      pos: [-1.32, 1.72, 0], h: 1.69, view: '34',    pose: 'm:idle/A',    mt0: 0.54, face: 'pre_calm_focus',     skin: 0, row: 2 },
+  { who: 's02_r13',      pos: [-0.54, 1.80, 0], h: 1.73, view: 'front', pose: 'm:idle/B',    mt0: 0.08, face: 'pre_alert_ready',    skin: 2, row: 2 },
+  { who: 's02_r14',      pos: [ 0.22, 1.74, 0], h: 1.70, view: 'front', pose: 'stand',       mt0: 0.72, face: 'pre_steady_resolve', skin: 3, row: 2 },
+  { who: 's02_r15',      pos: [ 0.98, 1.82, 0], h: 1.74, view: '34',    pose: 'm:idle/A',    mt0: 0.32, face: 'pre_nervous_ready',  skin: 5, row: 2 },
+  { who: 's02_r16',      pos: [ 1.76, 1.76, 0], h: 1.69, view: 'front', pose: 'm:idle/B',    mt0: 0.90, face: 'pre_calm_focus',     skin: 1, row: 2 },
+];
+
+const B2T = p => new THREE.Vector3(p[0], p[2], -p[1]);
+let svgSeq = 0;
+function scopeSvgIds(svg, pfx) {
+  const ids = new Set([...svg.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+  if (!ids.size) return svg;
+  let out = svg;
+  for (const id of ids) {
+    const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out
+      .replace(new RegExp(`\\bid="${esc}"`, 'g'), `id="${pfx}${id}"`)
+      .replace(new RegExp(`url\\(#${esc}\\)`, 'g'), `url(#${pfx}${id})`)
+      .replace(new RegExp(`href="#${esc}"`, 'g'), `href="#${pfx}${id}"`);
+  }
+  return out;
+}
+
+function applyWarmSunlitSkin(svg, [hi, mid, sh]) {
+  // Replace char2d's stark unlit #ffffff skinGrad stops with warm sunlit directional falloff!
+  return svg.replace(
+    /<stop offset="0" stop-color="#ffffff"\/><stop offset="\.5" stop-color="#ffffff"\/><stop offset="1" stop-color="#ffffff"\/>/g,
+    `<stop offset="0" stop-color="${hi}"/><stop offset=".52" stop-color="${mid}"/><stop offset="1" stop-color="${sh}"/>`
+  );
+}
+
+function svgToTexture(svg, scale = 1.45) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = Math.round(CARD.W * scale);
+      c.height = Math.round(CARD.H * scale);
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      resolve(tex);
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+}
+
+let cachedAoTex = null;
+function getAoTex() {
+  if (cachedAoTex) return cachedAoTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+  gr.addColorStop(0.0, 'rgba(22,16,14,0.92)');
+  gr.addColorStop(0.5, 'rgba(30,22,18,0.48)');
+  gr.addColorStop(1.0, 'rgba(30,22,18,0.0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  cachedAoTex = new THREE.CanvasTexture(c);
+  return cachedAoTex;
+}
+
+// Subtle floating sunlit 1904 dust motes above the earth track
+function addTrackDustMotes(scene) {
+  const n = 120;
+  const pos = new Float32Array(n * 3);
+  const phases = new Float32Array(n);
+  let seed = 404;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < n; i++) {
+    pos[i * 3 + 0] = (rand() - 0.5) * 9.5;
+    pos[i * 3 + 1] = 0.25 + rand() * 3.0;
+    pos[i * 3 + 2] = -6.0 + rand() * 11.0;
+    phases[i] = rand() * Math.PI * 2;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(16, 16, 2, 16, 16, 15);
+  gr.addColorStop(0, 'rgba(242,226,196,0.72)');
+  gr.addColorStop(1, 'rgba(242,226,196,0.0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+  const mat = new THREE.PointsMaterial({
+    map: new THREE.CanvasTexture(c), size: 0.085, transparent: true, opacity: 0.42,
+    depthWrite: false, color: '#efe2c8',
+  });
+  const pts = new THREE.Points(geo, mat);
+  scene.add(pts);
+  return { pts, basePos: pos.slice(), phases };
+}
+
+let state = null;
+const W = 720, H = 1280;
+
+window.initS02 = async () => {
+  await Promise.all([
+    document.fonts.load('900 54px Cinzel'),
+    document.fonts.load('700 24px Fraunces'),
+  ]);
+  await document.fonts.ready;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.96;
+  renderer.setSize(W, H, false);
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  await applyPolyHavenHDRI(THREE, renderer, scene, '/ep/assets/look_light/hdris/lonely_road_afternoon_puresky_1k.hdr', 0.36);
+  const stad = await buildStadium1904(THREE, scene);
+  renderer.shadowMap.needsUpdate = true;
+
+  const dust = addTrackDustMotes(scene);
+
+  // Sun vector from stadium_1904_v2 key light: [-11.5, 6.2, 2.2] -> crisp shadows sweeping rightward across earth!
+  const shDir = new THREE.Vector2(11.5, -2.2).normalize();
+  const shYaw = Math.atan2(-shDir.x, -shDir.y);
+
+  const planeGeo = new THREE.PlaneGeometry(1, 1);
+  planeGeo.translate(0, 0.5 - (CARD.H - CARD.GY) / CARD.H, 0);
+  const sTex = getAoTex();
+
+  // Warm atmospheric row tint so back rows recede naturally into Missouri dust haze
+  const ROW_TINTS = ['#efe2cc', '#e3d5bd', '#d4c6ac'];
+
+  const cards = [];
+  for (const cd of RUNNERS_DEF) {
+    const entry = { puppet: 'cast:' + cd.who, height: cd.h };
+    const m = metrics(entry);
+    const k = entry.height / m.px;
+    let svg = svgFor(entry, {
+      view: cd.view, dir: 1, pose: cd.pose, face: cd.face,
+      mouth: 'closed', blink: false, mt: cd.mt0 ?? 0, lit: true,
+    });
+    svg = applyWarmSunlitSkin(svg, SKIN_TONES[cd.skin]);
+    // Episode-local articulated fingered hands (look_override.json global rule!)
+    svg = upgradeMittenHands(svg, { pose: 'open', scale: 1.0 });
+    svg = scopeSvgIds(svg, `s02_${++svgSeq}_`);
+    const tex = await svgToTexture(svg, 1.55);
+
+    const mesh = new THREE.Mesh(
+      planeGeo,
+      new THREE.MeshBasicMaterial({
+        map: tex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide,
+        color: new THREE.Color(ROW_TINTS[cd.row]),
+      })
+    );
+    const pos = B2T(cd.pos);
+    mesh.position.copy(pos);
+    mesh.scale.set(CARD.W * k, CARD.H * k, 1);
+    mesh.rotation.order = 'YXZ';
+    scene.add(mesh);
+
+    // Tight dark shoe contact AO oval directly beneath planted feet (kills sticker look!)
+    const ao = new THREE.Mesh(
+      new THREE.PlaneGeometry(m.headPx * k * 1.28, m.headPx * k * 0.54),
+      new THREE.MeshBasicMaterial({ map: sTex, transparent: true, opacity: 0.64, depthWrite: false })
+    );
+    ao.rotation.x = -Math.PI / 2;
+    ao.position.set(pos.x, pos.y + 0.014, pos.z);
+    scene.add(ao);
+
+    // Consistent elongated soft directional ground shadow stretching rightward across dusty earth!
+    const shLen = entry.height * 1.38;
+    const sh = new THREE.Mesh(
+      new THREE.PlaneGeometry(m.headPx * k * 0.86, shLen),
+      new THREE.MeshBasicMaterial({ map: sTex, transparent: true, opacity: 0.36, depthWrite: false })
+    );
+    sh.rotation.order = 'YXZ';
+    sh.rotation.set(-Math.PI / 2, shYaw, 0);
+    sh.position.set(pos.x + shDir.x * shLen * 0.44, pos.y + 0.010, pos.z + shDir.y * shLen * 0.44);
+    scene.add(sh);
+
+    cards.push({ mesh, pos, baseSy: CARD.H * k, phase: cd.pos[0] * 1.7 + cd.mt0 * 6.0 });
+  }
+
+  const camera = new THREE.PerspectiveCamera(2 * Math.atan(18 / 26) * 180 / Math.PI, W / H, 0.08, 220);
+  state = { renderer, scene, camera, stad, cards, dust };
+  return {
+    ok: true,
+    fontAudit: {
+      cinzel900: document.fonts.check('900 54px Cinzel'),
+      fraunces700: document.fonts.check('700 24px Fraunces'),
+    },
+    runners: cards.length,
+    crowdCount: stad.crowdAnim.length,
+  };
+};
+
+// Smooth quadratic Bezier camera path (stabilized ground weave -> clean end handoff ready for Part 2B aerial lift!)
+function qBez(p0, p1, p2, t) {
+  const u = 1 - t;
+  return [
+    u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0],
+    u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1],
+    u * u * p0[2] + 2 * u * t * p1[2] + t * t * p2[2],
+  ];
+}
+function easeInOutSine(x) {
+  return -(Math.cos(Math.PI * x) - 1) / 2;
+}
+
+// Duration strictly 1.300s (39 frames @ 30fps = f0250-f0289 = "In St. Louis, organizers")
+window.renderS02At = (t) => {
+  const { renderer, scene, camera, stad, cards, dust } = state;
+  const p = easeInOutSine(t);
+  const timeS = t * 1.300;
+
+  // Ground weave pulled slightly back/wider so dense cheering 1904 crowds on BOTH sides fill every frame!
+  const camB = qBez([-3.10, -7.25, 1.54], [-0.10, -7.85, 1.72], [2.75, -8.35, 2.38], p);
+  const aimB = qBez([0.15, 1.45, 1.38],   [0.00, 1.95, 1.44],  [-0.12, 2.55, 1.52], p);
+  const fov0 = 2 * Math.atan(18 / 23) * 180 / Math.PI;
+  const fov1 = 2 * Math.atan(18 / 22) * 180 / Math.PI;
+
+  camera.fov = fov0 + (fov1 - fov0) * p;
+  camera.updateProjectionMatrix();
+  camera.position.copy(B2T(camB));
+  camera.lookAt(B2T(aimB));
+  camera.updateMatrixWorld(true);
+
+  // Subtle living pre-race breathing & billboard facing (ZERO expression swaps!)
+  for (const c of cards) {
+    c.mesh.rotation.y = Math.atan2(camera.position.x - c.pos.x, camera.position.z - c.pos.z);
+    c.mesh.scale.y = c.baseSy * (1.0 + Math.sin(timeS * 3.8 + c.phase) * 0.011);
+  }
+
+  // Dense cheering crowd waving arms/hats/handkerchiefs & gentle bounce
+  for (const sp of stad.crowdAnim) {
+    sp.g.position.y = sp.baseY + Math.max(0, Math.sin(timeS * 4.4 + sp.phase)) * sp.cheerAmp;
+    for (const a of sp.animArms) {
+      a.piv.rotation.z = a.baseRz + Math.sin(timeS * a.spd + a.phase) * 0.24;
+    }
+  }
+  for (const fl of stad.flagMeshes) {
+    fl.rotation.y = Math.sin(timeS * 5.2) * 0.14;
+  }
+  stad.triMeshes.forEach((tri, idx) => {
+    tri.rotation.z = Math.sin(timeS * 4.6 + idx * 0.55) * 0.08;
+  });
+
+  // Gentle warm dust drift
+  const pa = dust.pts.geometry.attributes.position.array;
+  for (let i = 0; i < dust.phases.length; i++) {
+    const ph = dust.phases[i];
+    pa[i * 3 + 0] = dust.basePos[i * 3 + 0] + timeS * 0.28 + Math.sin(timeS * 1.4 + ph) * 0.06;
+    pa[i * 3 + 1] = dust.basePos[i * 3 + 1] + Math.sin(timeS * 1.1 + ph * 1.3) * 0.05;
+  }
+  dust.pts.geometry.attributes.position.needsUpdate = true;
+
+  renderer.render(scene, camera);
+  return { p };
+};
+
+window.__s02Ready = true;
+</script>
+</body>
+</html>
