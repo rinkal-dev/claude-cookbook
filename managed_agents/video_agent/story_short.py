@@ -153,17 +153,34 @@ def main() -> None:
     ap.add_argument("--format", choices=list(make_short.FORMATS), default="vertical")
     ap.add_argument("--script", type=Path, help="Render this script JSON instead of writing one")
     ap.add_argument("--out-dir", type=Path, default=ROOT / "output")
+    ap.add_argument(
+        "--engine",
+        choices=("three", "blender"),
+        default="three",
+        help="three = fast render; blender = real 3D lighting and an animated character (slower)",
+    )
+    ap.add_argument(
+        "--samples", type=int, default=32, help="Blender render samples (more = smoother, slower)"
+    )
+    ap.add_argument(
+        "--voice",
+        choices=("auto", "elevenlabs", "piper"),
+        default="auto",
+        help="auto = ElevenLabs when ELEVENLABS_API_KEY is set, else the local Piper voice",
+    )
     args = ap.parse_args()
     if not 8 <= args.seconds <= 75:
         sys.exit("--seconds must be between 8 and 75")
+    if args.engine == "blender" and args.style != "3d":
+        sys.exit("--engine blender draws the 3d style only (drop --style stick)")
 
+    load_dotenv(ROOT / ".env")  # ANTHROPIC_* for the story, ELEVENLABS_API_KEY for the voice
     if args.script:
         script = json.loads(args.script.read_text())
     else:
         prompt = (args.prompt or input("What story should I make? ")).strip()
         if not prompt:
             sys.exit("No story idea given.")
-        load_dotenv(ROOT / ".env")
         has_profile = (Path.home() / ".config" / "anthropic").is_dir()
         if not (
             os.environ.get("ANTHROPIC_API_KEY")
@@ -196,6 +213,12 @@ def main() -> None:
         str(args.script or script_path),
         "--out",
         str(video),
+        "--voice",
+        args.voice,
+        "--engine",
+        args.engine,
+        "--samples",
+        str(args.samples),
     ]
     with subprocess.Popen(  # noqa: S603 - fixed argv, no shell
         cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True

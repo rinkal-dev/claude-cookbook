@@ -61,4 +61,5 @@ export type Timeline = {
   palette: { bg: string; accent: string; kit: string };
   beats: Beat[];
   cuts: Cut[];
+  background?: string; // path under public/: a pre-rendered 3D video (Blender) instead of three.js
 };

@@ -1,0 +1,5 @@
+# Use the cookbook settings, but never lint or format the local RicksClips kit.
+extend = "../../pyproject.toml"
+src = ["../.."]
+extend-exclude = ["ricksclips"]
+force-exclude = true

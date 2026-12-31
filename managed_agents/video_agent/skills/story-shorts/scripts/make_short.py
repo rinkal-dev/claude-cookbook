@@ -5,8 +5,16 @@
     python3 make_short.py story.json --out ./short.mp4
     python3 make_short.py story.json --check              # validate only, no rendering
 
-Steps: validate -> narrate each beat (Piper TTS) -> time captions and cuts -> generate
+Steps: validate -> narrate each beat -> time captions and cuts -> generate
 sound effects (ffmpeg) -> render with Remotion (scripts/../remotion).
+
+Voice: ElevenLabs when a key is found (ELEVENLABS_API_KEY, or the first line of
+~/.elevenlabs_api_key), otherwise the local Piper voice. Force one with --voice elevenlabs|piper.
+ELEVENLABS_VOICE_ID and ELEVENLABS_MODEL pick the voice and model.
+
+Engine: three.js in Remotion by default (fast). --engine blender renders the 3D scenes in Blender
+(Eevee: real lighting and an animated character, slower) and Remotion adds captions and audio.
+BLENDER points at the Blender binary; STORY_SHORTS_CHARACTER at another rigged .glb character.
 """
 
 from __future__ import annotations
@@ -20,12 +28,28 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
 import wave
 from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 REMOTION_DIR = SKILL_DIR / "remotion"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import blender_plan  # noqa: E402 - sibling module, pure Python
+
+CHARACTER_URL = (
+    "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/"
+    "RobotExpressive/RobotExpressive.glb"  # by Tomás Laulhé (Quaternius), CC0 1.0
+)
+CHARACTER_SHA256 = "047f5e5fb3bb6d378bd1df16ca6137f2a596c99b3a1b5690b4020c05aaf6f319"
+CHARACTER_CACHE = Path.home() / ".cache" / "story-shorts" / "models" / "RobotExpressive.glb"
+BLENDER_APP = Path("/Applications/Blender.app/Contents/MacOS/Blender")
 DEFAULT_MODEL = Path.home() / ".cache" / "story-shorts" / "voices" / "en_US-amy-medium.onnx"
+ELEVENLABS_TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
+ELEVENLABS_VOICE = "JBFqnCBsd6RMkjVDRZzb"  # same default voice as the RicksClips kit
+ELEVENLABS_MODEL = "eleven_multilingual_v2"
 
 STYLES = ("3d", "stick")
 SETTINGS = ("city", "room", "nature", "space", "stage", "void")
@@ -202,6 +226,60 @@ def narrate(text: str, model: Path, out_wav: Path) -> float:
         return w.getnframes() / w.getframerate()
 
 
+def elevenlabs_key() -> str:
+    """ELEVENLABS_API_KEY, else the first non-empty line of ~/.elevenlabs_api_key, else ''."""
+    key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+    key_file = Path.home() / ".elevenlabs_api_key"
+    if not key and key_file.is_file():
+        key = next((ln.strip() for ln in key_file.read_text().splitlines() if ln.strip()), "")
+    return key
+
+
+def narrate_elevenlabs(text: str, key: str, out_wav: Path) -> float:
+    """Synthesize one line with ElevenLabs (MP3), convert it to WAV; return its length in seconds."""
+    voice = os.environ.get("ELEVENLABS_VOICE_ID", ELEVENLABS_VOICE)
+    url = ELEVENLABS_TTS_URL.format(voice_id=urllib.parse.quote(voice, safe=""))
+    url += "?" + urllib.parse.urlencode({"output_format": "mp3_44100_128"})
+    body = {
+        "text": text,
+        "model_id": os.environ.get("ELEVENLABS_MODEL", ELEVENLABS_MODEL),
+        "voice_settings": {"stability": 0.5, "similarity_boost": 0.75},
+    }
+    req = urllib.request.Request(  # noqa: S310 - fixed https URL
+        url,
+        data=json.dumps(body).encode(),
+        headers={"xi-api-key": key, "Content-Type": "application/json", "Accept": "audio/mpeg"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310
+            mp3 = resp.read()
+    except urllib.error.HTTPError as err:
+        detail = err.read()[:300].decode("utf-8", "replace")
+        sys.exit(f"ElevenLabs error {err.code}: {detail}\n(use --voice piper to render offline)")
+    except urllib.error.URLError as err:
+        sys.exit(f"Could not reach ElevenLabs: {err.reason} (use --voice piper to render offline)")
+    mp3_path = out_wav.with_suffix(".mp3")
+    mp3_path.write_bytes(mp3)
+    run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3_path), str(out_wav)],
+        stdout=subprocess.DEVNULL,
+    )
+    with wave.open(str(out_wav)) as w:
+        return w.getnframes() / w.getframerate()
+
+
+def pick_voice(choice: str) -> tuple[str, str]:
+    """('elevenlabs', key) or ('piper', ''); exits if ElevenLabs is forced without a key."""
+    key = elevenlabs_key() if choice in ("auto", "elevenlabs") else ""
+    if choice == "elevenlabs" and not key:
+        sys.exit(
+            "--voice elevenlabs needs a key: set ELEVENLABS_API_KEY (or put it in .env), "
+            "or put it on the first line of ~/.elevenlabs_api_key"
+        )
+    return ("elevenlabs", key) if key else ("piper", "")
+
+
 SFX_RECIPES = {
     "whoosh": "anoisesrc=d=0.45:c=pink:a=0.9,highpass=f=500,lowpass=f=5000,"
     "afade=t=in:d=0.18,afade=t=out:st=0.2:d=0.25",
@@ -258,6 +336,89 @@ def render(props: Path, out: Path) -> None:
     )
 
 
+def blender_binary() -> str:
+    found = os.environ.get("BLENDER") or shutil.which("blender")
+    if not found and BLENDER_APP.exists():
+        found = str(BLENDER_APP)
+    if not found:
+        sys.exit("Blender not found: install it (brew install --cask blender) or set BLENDER=")
+    return found
+
+
+def character_model() -> Path:
+    """The rigged character: STORY_SHORTS_CHARACTER, else the cached CC0 robot (downloaded once)."""
+    custom = os.environ.get("STORY_SHORTS_CHARACTER")
+    if custom:
+        return Path(custom)
+    if not CHARACTER_CACHE.exists():
+        import hashlib
+
+        print("downloading the 3D character (CC0, 0.5 MB) ...", flush=True)
+        with urllib.request.urlopen(CHARACTER_URL, timeout=60) as resp:  # noqa: S310 - fixed URL
+            data = resp.read()
+        if hashlib.sha256(data).hexdigest() != CHARACTER_SHA256:
+            sys.exit("The downloaded character file did not match its checksum; not using it.")
+        CHARACTER_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        CHARACTER_CACHE.write_bytes(data)
+    return CHARACTER_CACHE
+
+
+def render_blender_background(timeline: dict, run_dir: Path, samples: int) -> Path:
+    """Render the 3D scenes with Blender into run_dir/scene.mp4 (silent, no captions)."""
+    plan = run_dir / "plan.json"
+    plan.write_text(json.dumps(blender_plan.build_plan(timeline)))
+    frames = run_dir / "frames"
+    frames.mkdir()
+    cmd = [
+        blender_binary(),
+        "-b",
+        "--factory-startup",
+        "--python",
+        str(Path(__file__).resolve().parent / "blender_scene.py"),
+        "--",
+        str(plan),
+        str(character_model()),
+        str(frames),
+        str(samples),
+    ]
+    tail: list[str] = []
+    with subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+        cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    ) as proc:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            tail = (tail + [line.rstrip()])[-25:]
+            if line.startswith("blender frame"):
+                print(line.rstrip(), flush=True)
+    n = len(list(frames.glob("f_*.jpg")))
+    if proc.returncode or n != timeline["durationInFrames"]:
+        sys.exit("Blender render failed:\n" + "\n".join(tail))
+    video = run_dir / "scene.mp4"
+    run(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-framerate",
+            str(timeline["fps"]),
+            "-start_number",
+            "0",
+            "-i",
+            str(frames / "f_%05d.jpg"),
+            "-c:v",
+            "libx264",
+            "-crf",
+            "16",
+            "-pix_fmt",
+            "yuv420p",
+            str(video),
+        ]
+    )
+    shutil.rmtree(frames, ignore_errors=True)
+    return video
+
+
 def slugify(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60] or "short"
 
@@ -271,6 +432,21 @@ def main() -> None:
     ap.add_argument(
         "--model", type=Path, default=Path(os.environ.get("PIPER_MODEL", DEFAULT_MODEL))
     )
+    ap.add_argument(
+        "--voice",
+        choices=("auto", "elevenlabs", "piper"),
+        default="auto",
+        help="auto = ElevenLabs when a key is found, else Piper",
+    )
+    ap.add_argument(
+        "--engine",
+        choices=("three", "blender"),
+        default="three",
+        help="three = fast three.js render; blender = real lighting and an animated character",
+    )
+    ap.add_argument(
+        "--samples", type=int, default=32, help="Blender render samples (more = smoother, slower)"
+    )
     ap.add_argument("--check", action="store_true", help="validate the script and exit")
     args = ap.parse_args()
 
@@ -278,13 +454,16 @@ def main() -> None:
     errors = validate(script)
     if errors:
         sys.exit("Fix the story script:\n- " + "\n- ".join(errors))
+    if args.engine == "blender" and script.get("style", "3d") != "3d":
+        sys.exit('--engine blender draws the 3d style only (set "style": "3d")')
     if args.check:
         print("Script OK")
         return
     for tool in ("ffmpeg", "npx"):
         if not shutil.which(tool):
             sys.exit(f"{tool} not found: run scripts/setup.sh first")
-    if not args.model.exists():
+    voice, el_key = pick_voice(args.voice)
+    if voice == "piper" and not args.model.exists():
         sys.exit(f"Voice model {args.model} not found: run scripts/setup.sh first")
     if not (REMOTION_DIR / "node_modules").is_dir():
         sys.exit("Renderer dependencies missing: run scripts/setup.sh first")
@@ -296,13 +475,23 @@ def main() -> None:
     run_dir = Path(tempfile.mkdtemp(prefix="run-", dir=public))
     try:
         durations, audio = [], []
+        print(f"voice: {voice}", flush=True)
         for i, beat in enumerate(script["beats"], 1):
             wav = run_dir / f"beat-{i:02d}.wav"
-            durations.append(narrate(beat["line"].strip(), args.model, wav))
+            line = beat["line"].strip()
+            if voice == "elevenlabs":
+                durations.append(narrate_elevenlabs(line, el_key, wav))
+            else:
+                durations.append(narrate(line, args.model, wav))
             audio.append(wav.relative_to(public).as_posix())
             print(f"narrated beat {i}/{len(script['beats'])} ({durations[-1]:.1f}s)", flush=True)
         sfx = {k: p.relative_to(public).as_posix() for k, p in make_sfx(public / "sfx").items()}
         timeline = build_timeline(script, durations, audio, sfx)
+        if args.engine == "blender":
+            secs = timeline["durationInFrames"] / FPS
+            print(f"rendering the 3D scenes in Blender ({secs:.1f}s of video) ...", flush=True)
+            scene = render_blender_background(timeline, run_dir, args.samples)
+            timeline["background"] = scene.relative_to(public).as_posix()
         props = run_dir / "timeline.json"
         props.write_text(json.dumps(timeline))
         secs = timeline["durationInFrames"] / FPS

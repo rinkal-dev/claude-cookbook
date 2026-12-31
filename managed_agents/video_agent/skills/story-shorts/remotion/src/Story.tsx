@@ -1,7 +1,15 @@
 // The whole short: one 3D shot per cut, narration per beat, a sound effect on each cut,
 // captions, a flash on every cut and a vignette.
 import React from "react";
-import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  AbsoluteFill,
+  Audio,
+  OffthreadVideo,
+  Sequence,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import type { Cut, Timeline } from "./types";
 import { CameraRig } from "./CameraRig";
@@ -9,6 +17,12 @@ import { Captions } from "./Captions";
 import { Figure, speedFor } from "./Figure";
 import { Props } from "./Props";
 import { World } from "./World";
+
+// With a pre-rendered background (Blender), each cut only adds its flash.
+const Flash: React.FC = () => {
+  const frame = useCurrentFrame();
+  return <AbsoluteFill style={{ backgroundColor: "#fff", opacity: Math.max(0, 1 - frame / 4) * 0.35 }} />;
+};
 
 const Shot: React.FC<{ tl: Timeline; cut: Cut }> = ({ tl, cut }) => {
   const frame = useCurrentFrame(); // relative to the cut
@@ -46,9 +60,10 @@ export const Story: React.FC<Timeline> = (tl) => {
   const portrait = tl.height > tl.width;
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
+      {tl.background && <OffthreadVideo src={staticFile(tl.background)} muted />}
       {tl.cuts.map((cut, i) => (
         <Sequence key={`cut-${i}`} from={cut.from} durationInFrames={cut.duration}>
-          <Shot tl={tl} cut={cut} />
+          {tl.background ? <Flash /> : <Shot tl={tl} cut={cut} />}
           {cut.sfx && <Audio src={staticFile(cut.sfx)} volume={0.55} />}
         </Sequence>
       ))}

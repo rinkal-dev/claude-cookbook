@@ -56,6 +56,43 @@ Needs Node 18+, ffmpeg and Python 3.10+. The first run installs everything else.
 Output: `output/<title>.mp4` plus the script `output/<title>.json`.
 `./make-video` (below) does the same job in Anthropic's cloud sandbox instead.
 
+## Natural voice with ElevenLabs
+
+Without a key, `./make-short` narrates with the local Piper voice, which works offline but sounds
+robotic. With an ElevenLabs key it uses ElevenLabs automatically. Put the key in **one** place:
+
+```bash
+echo "sk_your_elevenlabs_key" > ~/.elevenlabs_api_key && chmod 600 ~/.elevenlabs_api_key
+# or: ELEVENLABS_API_KEY=... in video_agent/.env
+```
+
+That one key is read by `./make-short` and by the RicksClips kit (`tools/fish_tts.py`) when
+`crew_worker.py` runs its tools on this machine. Options:
+
+```bash
+./make-short "a cat who runs a bakery" --voice elevenlabs   # fail if no key, never fall back
+./make-short --script story.json --voice piper              # force the offline voice
+ELEVENLABS_VOICE_ID=<voice id> ./make-short "..."           # pick a voice from your ElevenLabs library
+```
+
+The default voice (`JBFqnCBsd6RMkjVDRZzb`) and model (`eleven_multilingual_v2`) match the RicksClips
+kit. ElevenLabs bills per character of narration.
+
+## Real 3D with Blender (`--engine blender`)
+
+```bash
+./make-short "a robot who trains for a marathon" --engine blender            # ~minutes, not seconds
+./make-short --script story.json --engine blender --samples 16               # faster, slightly noisier
+```
+
+The same story, voice, captions and sound effects, but every shot is rendered in Blender (Eevee):
+real lighting and shadows, built city/nature/room/space/stage sets, and an animated character
+(RobotExpressive by Tomás Laulhé, CC0, downloaded once to `~/.cache/story-shorts/models/`).
+Use the default three.js engine to check a story quickly, then render the final with Blender.
+Needs Blender (`brew install --cask blender`, or set `BLENDER=/path/to/blender`); 3d style only.
+Use your own rigged character with `STORY_SHORTS_CHARACTER=/path/char.glb` (its animations need
+the names in `scripts/blender_plan.py` → `ACTION_CLIPS`).
+
 ## Skills included
 
 | Skill | What it makes |
