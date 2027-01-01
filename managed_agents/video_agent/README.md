@@ -108,6 +108,88 @@ each beat says `who` it is about, `with` (up to two more on screen, who react) a
 Starter cast: fred, maya, coach, rex. Without a cast a story has its one character, as before.
 Character voices need ElevenLabs; the offline Piper voice is the same for everyone.
 
+## Writing a story by hand (`--script`)
+
+Copy an example, edit it, check it, render it. `--script` makes no API call.
+
+```bash
+cp skills/story-shorts/examples/tryout.json my-story.json
+.venv/bin/python skills/story-shorts/scripts/make_short.py my-story.json --check   # "Script OK" or the problems
+./make-short --script my-story.json                          # fast preview
+./make-short --script my-story.json --engine blender         # final render
+```
+
+```json
+{
+  "title": "The Tryout", "style": "3d", "format": "vertical",
+  "palette": {"accent": "#ffd23f", "kit": "#e63946"},
+  "cast": ["fred", "coach", "rex"],
+  "beats": [
+    {"line": "Fred had one shot at making the team.", "who": "fred", "speaker": "narrator",
+     "setting": "city", "action": "run", "emphasis": ["one"], "sfx": "whoosh"},
+    {"line": "You'll never make it, Fred.", "who": "rex", "with": ["fred"], "speaker": "rex",
+     "setting": "stage", "action": "point", "camera": "close", "sfx": "hit"}
+  ]
+}
+```
+
+3-24 beats, at most 22 words per `line` and 220 words in all (~75 s).
+
+| Field | Values |
+|---|---|
+| `title` | required |
+| `style` | `3d` (default), `stick` |
+| `format` | `vertical` (default), `landscape`, `square` |
+| `palette` | optional `bg`, `accent`, `kit` as `#rrggbb` |
+| `cast` | optional, up to 6 names from `skills/story-shorts/cast/`; leave out for one character (`examples/comeback.json`) |
+| beat `line` | the words spoken (required) |
+| beat `who` / `with` / `speaker` | main character / up to 2 more on screen / `narrator` or a character in the shot (with a `cast`) |
+| beat `setting` | `city`, `room`, `nature`, `space`, `stage`, `void` |
+| beat `action` | `idle`, `walk`, `run`, `point`, `shock`, `fall`, `celebrate`, `think`, `wave`, `sad` |
+| beat `camera` | optional (auto if left out): `wide`, `close`, `low`, `high`, `orbit`, `side`, `push` |
+| beat `props` | up to 4, fewer with `with`: `ball`, `box`, `tree`, `house`, `car`, `phone`, `money`, `trophy`, `rocket` |
+| beat `sfx` | `whoosh`, `hit`, `pop`, `ding`, `riser`, `boom`, `none` |
+| beat `emphasis` | words of the line to highlight in the captions |
+
+## Windows (PowerShell)
+
+`./make-short` is a bash script, so on Windows call `story_short.py` directly (same options).
+On a Mac, PowerShell (`pwsh`) runs `./make-short` as is.
+
+One-time setup (needs Python 3.10+, Node 18+ and ffmpeg on PATH, e.g.
+`winget install Python.Python.3.12 OpenJS.NodeJS.LTS Gyan.FFmpeg`):
+
+```powershell
+cd C:\path\to\claude-cookbooks\managed_agents\video_agent
+py -3.12 -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+
+$voices = "$HOME\.cache\story-shorts\voices"
+New-Item -ItemType Directory -Force $voices | Out-Null
+$url = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/amy/medium"
+foreach ($ext in "onnx", "onnx.json") {
+  Invoke-WebRequest "$url/en_US-amy-medium.$ext`?download=true" -OutFile "$voices\en_US-amy-medium.$ext"
+}
+
+Push-Location skills\story-shorts\remotion
+npm ci
+npx remotion browser ensure
+Pop-Location
+```
+
+Check and render a story:
+
+```powershell
+.venv\Scripts\python skills\story-shorts\scripts\make_short.py my-story.json --check
+.venv\Scripts\python story_short.py --script my-story.json                  # -> output\<title>.mp4
+$env:BLENDER = "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"  # your install path
+.venv\Scripts\python story_short.py --script my-story.json --engine blender --samples 8
+```
+
+`$env:ELEVENLABS_API_KEY = "..."` turns on ElevenLabs for that window; `ant auth login` (or
+`$env:ANTHROPIC_API_KEY`) lets Claude write the story. Line continuation in PowerShell is a
+backtick, not `\`. (The Windows steps have not been tested on a Windows machine yet.)
+
 ## Skills included
 
 | Skill | What it makes |

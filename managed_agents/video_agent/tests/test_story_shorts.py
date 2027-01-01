@@ -133,5 +133,18 @@ class UploadAndEnvironmentTest(unittest.TestCase):
                 self.assertEqual(config.load_config()["environment"]["id"], "env_2")
 
 
+class RenderTest(unittest.TestCase):
+    def test_npx_is_started_by_its_full_path(self):
+        # On Windows npx is npx.cmd, which subprocess cannot start by the bare name "npx".
+        npx = r"C:\Program Files\nodejs\npx.cmd"
+        with (
+            mock.patch.object(make_short.shutil, "which", return_value=npx) as which,
+            mock.patch.object(make_short, "run") as run,
+        ):
+            make_short.render(Path("props.json"), Path("out.mp4"))
+        which.assert_called_with("npx")
+        self.assertEqual(run.call_args.args[0][0], npx)
+
+
 if __name__ == "__main__":
     unittest.main()

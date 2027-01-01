@@ -442,7 +442,7 @@ def render(props: Path, out: Path) -> None:
     gl = "angle" if sys.platform == "darwin" else "swangle"  # swangle: software WebGL, no GPU
     run(
         [
-            "npx",
+            shutil.which("npx") or "npx",  # full path: on Windows it is npx.cmd
             "remotion",
             "render",
             "src/index.ts",
