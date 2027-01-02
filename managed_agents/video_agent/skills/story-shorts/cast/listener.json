@@ -1,0 +1,12 @@
+{
+  "name": "listener",
+  "description": "A Cold War intelligence officer in a dark suit and hat who listens in from a hidden room",
+  "height": 1.8,
+  "build": {
+    "form": "standard",
+    "size": "standard",
+    "outfit": "suit",
+    "hat": "fedora",
+    "stache": "bushy"
+  }
+}

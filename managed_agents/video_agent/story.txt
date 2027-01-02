@@ -1,0 +1,78 @@
+The Spy Device That Had No Battery
+
+Voiceover-ready
+Tone: Mysterious → Curious → Suspenseful → Amazed
+
+[0–7 sec | Quiet, mysterious, slow]
+
+"Imagine a microphone... that can listen to every conversation in a room."
+
+[Pause: 0.8 sec]
+
+"Without a battery."
+
+[Pause: 0.6 sec]
+
+"Without wires."
+
+[Pause: 0.8 sec | Lower your voice]
+
+"And without anyone knowing it's there."
+
+[7–17 sec | Curious, conversational]
+
+"Sounds impossible, right?"
+
+[Pause: 0.5 sec]
+
+"But someone actually invented it."
+
+[17–27 sec | Storytelling, gradually building suspense]
+
+"The story begins with a beautiful wooden carving of the American Great Seal."
+
+"It was gifted to the American ambassador in Moscow by Soviet schoolchildren."
+
+"He proudly displayed it inside his office."
+
+[Pause: 0.8 sec | Serious, quieter]
+
+"But hidden inside that wooden eagle... was a secret."
+
+[Pause: 0.5 sec | Emphasise]
+
+"A listening device."
+
+[27–43 sec | Fascinated, explanatory]
+
+"And here's what made it extraordinary."
+
+"Unlike normal microphones, this device didn't need its own electricity."
+
+"It used radio waves sent from an external transmitter."
+
+"When someone spoke, their voice caused a tiny membrane to vibrate... changing the radio signal reflected back from the device."
+
+[43–52 sec | Suspenseful, slower]
+
+"For years... nobody knew it was there."
+
+"Until an American security technician detected suspicious radio transmissions and investigated the carving."
+
+[Pause: 0.7 sec]
+
+"The device became known as..."
+
+[Pause: 0.8 sec | Dramatic emphasis]
+
+"The Thing."
+
+[52–65 sec | Strong documentary ending]
+
+"And this wasn't science fiction."
+
+"The gift was presented in 1945... and the device was discovered in 1952."
+
+[Pause: 0.7 sec]
+
+"A wooden gift... that secretly listened to an entire office for years."

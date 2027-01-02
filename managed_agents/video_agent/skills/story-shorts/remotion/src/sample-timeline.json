@@ -61,7 +61,8 @@
           "action": "run",
           "talks": true
         }
-      ]
+      ],
+      "mood": "neutral"
     }
   ],
   "cuts": [
@@ -70,14 +71,16 @@
       "duration": 45,
       "beat": 0,
       "camera": "wide",
-      "sfx": null
+      "sfx": null,
+      "shot_start": 0
     },
     {
       "from": 45,
       "duration": 45,
       "beat": 0,
       "camera": "close",
-      "sfx": null
+      "sfx": null,
+      "shot_start": 45
     }
   ],
   "cast": {
@@ -87,5 +90,7 @@
       "body": "standard",
       "height": 1.6
     }
-  }
+  },
+  "mode": "short",
+  "cards": {}
 }

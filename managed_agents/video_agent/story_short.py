@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import anthropic
+import story_director
 from config import ROOT
 from dotenv import load_dotenv
 
@@ -166,6 +167,56 @@ def write_story(
     sys.exit("Couldn't get a valid script after a retry:\n- " + "\n- ".join(errors))
 
 
+_imp = importlib.util.spec_from_file_location("story_import", SKILL / "scripts" / "story_import.py")
+assert _imp and _imp.loader
+story_import = importlib.util.module_from_spec(_imp)
+_imp.loader.exec_module(story_import)
+
+
+def script_from_story(path: Path, fmt: str) -> dict[str, Any]:
+    """A documentary script from a voiceover text (story.txt format), with plain default scenes
+    (the narration over a lit, empty set); add settings, characters and props to the saved JSON."""
+    try:
+        parsed = story_import.parse_story(path.read_text())
+    except ValueError as err:
+        sys.exit(str(err))
+    beats = [
+        {k: b[k] for k in ("line", "pause_after", "delivery") if k in b} | {"setting": "void"}
+        for b in parsed["beats"]
+    ]
+    return {"title": parsed["title"], "mode": "documentary", "format": fmt, "beats": beats}
+
+
+def require_credentials() -> None:
+    has_profile = (Path.home() / ".config" / "anthropic").is_dir()
+    if not (
+        os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN") or has_profile
+    ):
+        sys.exit(NO_CREDENTIALS)
+
+
+def story_script(path: Path, fmt: str, direct: bool = True) -> dict[str, Any]:
+    """A documentary script from a voiceover text. With `direct`, Claude picks the characters,
+    sets, cameras, props and faces (new characters join the cast library); without, plain sets."""
+    script = script_from_story(path, fmt)
+    if not direct:
+        return script
+    require_credentials()
+    try:
+        kit = make_short.kit_library()  # the RicksClips characters Claude may pick from
+    except RuntimeError as err:
+        sys.exit(f"{err}\n(or run with --no-direct for plain sets)")
+    print("Claude is choosing characters and scenes...", flush=True)
+    cast_lib = make_short.load_cast_library()
+    try:
+        script, new_cast = story_director.direct_story(anthropic.Anthropic(), script, cast_lib, kit)
+    except anthropic.AuthenticationError:
+        sys.exit("Your Anthropic credentials were rejected. " + NO_CREDENTIALS)
+    for path_ in story_director.save_cast(new_cast):
+        print(f"new character saved: {path_}", flush=True)
+    return script
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -175,6 +226,19 @@ def main() -> None:
     ap.add_argument("--style", choices=make_short.STYLES, default="3d")
     ap.add_argument("--format", choices=list(make_short.FORMATS), default="vertical")
     ap.add_argument("--script", type=Path, help="Render this script JSON instead of writing one")
+    ap.add_argument(
+        "--story",
+        type=Path,
+        help="Import a voiceover text (story.txt format); Claude picks characters and scenes",
+    )
+    ap.add_argument(
+        "--no-direct",
+        action="store_true",
+        help="With --story: plain sets, no characters (skips Claude choosing the visuals)",
+    )
+    ap.add_argument("--preview", type=int, metavar="N", help="Render only the first N beats")
+    ap.add_argument("--stills", type=Path, metavar="DIR", help="Write approval stills, no video")
+    ap.add_argument("--no-captions", action="store_true", help="No captions or subtitles")
     ap.add_argument(
         "--cast",
         help="Comma-separated characters from skills/story-shorts/cast/ (e.g. fred,maya,rex)",
@@ -204,17 +268,13 @@ def main() -> None:
     load_dotenv(ROOT / ".env")  # ANTHROPIC_* for the story, ELEVENLABS_API_KEY for the voice
     if args.script:
         script = json.loads(args.script.read_text())
+    elif args.story:
+        script = story_script(args.story, args.format, direct=not args.no_direct)
     else:
         prompt = (args.prompt or input("What story should I make? ")).strip()
         if not prompt:
             sys.exit("No story idea given.")
-        has_profile = (Path.home() / ".config" / "anthropic").is_dir()
-        if not (
-            os.environ.get("ANTHROPIC_API_KEY")
-            or os.environ.get("ANTHROPIC_AUTH_TOKEN")
-            or has_profile
-        ):
-            sys.exit(NO_CREDENTIALS)
+        require_credentials()
         cast = [n.strip() for n in args.cast.split(",") if n.strip()] if args.cast else None
         cast_lib = make_short.load_cast_library() if cast else {}
         if cast:
@@ -239,7 +299,7 @@ def main() -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     script_path = args.out_dir / f"{slug}.json"
     if not args.script:
-        script_path.write_text(json.dumps(script, indent=2) + "\n")
+        script_path.write_text(json.dumps(script, indent=2, ensure_ascii=False) + "\n")
     print(f"\n{script['title']}")
     for i, beat in enumerate(script["beats"], 1):
         print(f"  {i}. {beat['line']}")
@@ -259,6 +319,12 @@ def main() -> None:
         "--samples",
         str(args.samples),
     ]
+    if args.preview:
+        cmd += ["--preview", str(args.preview)]
+    if args.stills:
+        cmd += ["--stills", str(args.stills)]
+    if args.no_captions:
+        cmd.append("--no-captions")
     with subprocess.Popen(  # noqa: S603 - fixed argv, no shell
         cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
     ) as proc:
@@ -269,7 +335,7 @@ def main() -> None:
                 print(line, end="", flush=True)
     if proc.returncode:
         sys.exit(f"Rendering failed (exit {proc.returncode}).")
-    print(f"\nDone: {video}")
+    print(f"\nDone: {args.stills if args.stills else video}")
 
 
 if __name__ == "__main__":

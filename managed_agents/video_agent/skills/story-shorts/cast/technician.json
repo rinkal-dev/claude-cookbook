@@ -1,0 +1,6 @@
+{
+  "name": "technician",
+  "description": "The American security technician who hears strange radio signals and investigates.",
+  "puppet": "cast:mechanic",
+  "shirt": "#4a6fa5", "hair": null, "body": "standard", "height": 1.7
+}

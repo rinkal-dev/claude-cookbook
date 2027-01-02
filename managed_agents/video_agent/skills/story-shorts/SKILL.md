@@ -87,6 +87,25 @@ A story that uses them lists them in `cast` and says, per beat, who is in the sh
 
 Without `cast`, the story has one character (its shirt is `palette.kit`) as before.
 
+**RicksClips characters (drawn 2D cards).** A cast file can point at a RicksClips kit character
+instead of a shirt colour: `"puppet": "cast:mechanic"` (any of the kit's 150 cast), or build one from
+kit parts: `"build": {"form": "standard", "outfit": "threePiece", "hair": "sidePart", "stache":
+"pencil"}` (optional `hat`, `beard`, `outfitPal`). These characters blink, lip-sync to the voice and
+change face with the `action`; set a face per beat with `"faces": {"<name>": "jawdrop"}` (kit faces
+`k:standard k:open k:smirk k:happy k:angry k:sad k:surprised`, or meme faces such as `sus`,
+`terrified`, `starstruck`). `--check` rejects unknown characters, parts and faces by name, and the
+kit's "Famous figures" (real people are kept generic: pick a character by role).
+
+### Documentary mode (longer, calmer stories)
+Add `"mode": "documentary"` for a narrated story of up to 60 beats / 600 words: one slow, eased
+camera move per beat, dips from black instead of flashes, mood lighting, full-sentence subtitles.
+Extra beat fields: `pause_after` (0–5 s of silence after the line), `delivery` (a voice direction,
+sent to ElevenLabs v3 as a tag), `mood` (`neutral mysterious curious suspense wonder`). A beat may
+leave out `who` to show only the set and its props (e.g. an `insert` on a `seal`). Extra settings
+`office lab`, cameras `insert reveal`, props `seal transmitter bug waves`. A voiceover text in the
+`story.txt` format (title, `[0–5 sec | Mood]` sections, quoted lines, `[Pause: 0.8 sec | note]`)
+converts with `python3 <skill_dir>/scripts/story_import.py story.txt --out /tmp/story.json`.
+
 Long beats are split into 2–3 camera cuts automatically, so the edit stays fast.
 Validate before rendering: `python3 <skill_dir>/scripts/make_short.py /tmp/story.json --check`
 
@@ -94,7 +113,9 @@ Validate before rendering: `python3 <skill_dir>/scripts/make_short.py /tmp/story
 ```bash
 python3 <skill_dir>/scripts/make_short.py /tmp/story.json
 ```
-Writes `/mnt/session/outputs/<title-slug>.mp4` (H.264 + AAC). A 30 s short renders in a few minutes.
+Writes `/mnt/session/outputs/<title-slug>.mp4` (H.264 + AAC). Options: `--preview N` renders only the first N
+beats; `--stills DIR` writes a cast sheet and one PNG per beat with characters, no video;
+`--no-captions` leaves out captions and subtitles. A 30 s short renders in a few minutes.
 If a render could exceed the ~5 min limit of one bash call, run it in the background and poll:
 ```bash
 nohup python3 <skill_dir>/scripts/make_short.py /tmp/story.json > /tmp/render.log 2>&1 &

@@ -1,0 +1,6 @@
+{
+  "name": "scout",
+  "description": "A second Soviet schoolchild in a neat uniform, proud of the carving.",
+  "puppet": "cast:scout",
+  "shirt": "#3f7d3a", "hair": "#2b1d14", "body": "thin", "height": 1.25
+}

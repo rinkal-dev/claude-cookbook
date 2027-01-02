@@ -137,3 +137,35 @@ class EngineOptionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DocumentaryInBlenderTest(unittest.TestCase):
+    """The Blender engine keeps working on documentary scripts (new sets, cameras and props)."""
+
+    def setUp(self):
+        import importlib.util
+        import json as _json
+
+        root = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location(
+            "make_short_bp", root / "skills/story-shorts/scripts/make_short.py"
+        )
+        ms = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ms)
+        script = _json.loads((root / "skills/story-shorts/examples/the-thing.json").read_text())
+        lib = ms.load_cast_library()
+        n = len(script["beats"])
+        self.tl = ms.build_timeline(script, [1.5] * n, ["a.wav"] * n, {}, lib)
+
+    def test_plan_builds_with_known_sets_and_cameras(self):
+        plan = blender_plan.build_plan(self.tl)
+        self.assertTrue(
+            set(plan["settings"]) <= {"city", "nature", "room", "space", "stage", "void"}
+        )
+        self.assertEqual(len(plan["camera"]), self.tl["durationInFrames"])
+
+    def test_props_of_an_empty_shot_start_in_the_middle(self):
+        plan = blender_plan.build_plan(self.tl)
+        self.assertEqual(
+            plan["beats"][0]["props"][0]["at"], blender_plan.to_blender((0.0, 0.0, 0.0))
+        )

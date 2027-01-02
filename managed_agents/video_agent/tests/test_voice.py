@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import importlib.util
 import json
 import os
@@ -69,22 +70,26 @@ class NarrateElevenLabsTest(unittest.TestCase):
                 ],
                 check=True,
             )
-            resp = mock.MagicMock()
-            resp.__enter__.return_value.read.return_value = mp3.read_bytes()
+            resp = mock.MagicMock()  # the timestamps endpoint answers JSON with base64 audio
+            resp.__enter__.return_value.read.return_value = json.dumps(
+                {"audio_base64": base64.b64encode(mp3.read_bytes()).decode(), "alignment": None}
+            ).encode()
             with (
                 mock.patch.object(make_short.urllib.request, "urlopen", return_value=resp) as op,
-                mock.patch.dict(os.environ, {"ELEVENLABS_VOICE_ID": "voice_x"}),
+                mock.patch.dict(
+                    os.environ, {"ELEVENLABS_VOICE_ID": "voice_x", "ELEVENLABS_MODEL": ""}
+                ),
             ):
-                secs = make_short.narrate_elevenlabs("Hello there.", "k123", Path(tmp) / "b.wav")
+                secs, _ = make_short.narrate_elevenlabs("Hello there.", "k123", Path(tmp) / "b.wav")
             req = op.call_args.args[0]
             self.assertEqual(
                 req.full_url,
-                "https://api.elevenlabs.io/v1/text-to-speech/voice_x?output_format=mp3_44100_128",
+                "https://api.elevenlabs.io/v1/text-to-speech/voice_x/with-timestamps?output_format=mp3_44100_128",
             )
             self.assertEqual(req.get_header("Xi-api-key"), "k123")
             body = json.loads(req.data)
             self.assertEqual(body["text"], "Hello there.")
-            self.assertEqual(body["model_id"], "eleven_multilingual_v2")
+            self.assertEqual(body["model_id"], "eleven_v3")
             self.assertAlmostEqual(secs, 1.5, delta=0.1)
 
     def test_api_error_stops_with_offline_hint(self) -> None:

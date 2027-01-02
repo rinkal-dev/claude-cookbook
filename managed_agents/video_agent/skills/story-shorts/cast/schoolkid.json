@@ -1,0 +1,6 @@
+{
+  "name": "schoolkid",
+  "description": "A Soviet schoolchild presenting the gift, eager and polite.",
+  "puppet": "cast:backpack",
+  "shirt": "#c0392b", "hair": "#5a3b22", "body": "thin", "height": 1.25
+}

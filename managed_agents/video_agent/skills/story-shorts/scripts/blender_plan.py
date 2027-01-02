@@ -32,6 +32,9 @@ MOUTHS = ("smile", "grin", "o", "frown", "flat", "talk")
 BLINK_EVERY, BLINK_FRAMES = 97, 4  # frames
 SPEED = {"walk": 1.4, "run": 5.0}  # world scroll, metres per second (as in poses.ts)
 PROP_SLOTS = [(1.25, 0.0, 0.35), (-1.25, 0.0, 0.35), (2.2, 0.0, -1.2), (-2.2, 0.0, -1.2)]
+# Documentary sets and cameras the Blender engine does not build yet: the nearest it has.
+SET_FALLBACK = {"office": "room", "lab": "room"}
+CAMERA_FALLBACK = {"insert": "close", "reveal": "push"}
 
 
 def to_blender(v: tuple[float, float, float]) -> tuple[float, float, float]:
@@ -218,6 +221,7 @@ def build_plan(tl: dict) -> dict:
         beat = tl["beats"][cut["beat"]]
         t_beat = (f - beat["from"]) / fps
         grounded = beat["action"] == "fall" and t_beat > 0.5
+        cut = {**cut, "camera": CAMERA_FALLBACK.get(cut["camera"], cut["camera"])}
         cam = camera_at(cut, f - cut["from"], fps, portrait, grounded)
         cam["scroll"] = SPEED.get(beat["action"], 0.0) * t_beat
         cam["actors"] = {
@@ -238,17 +242,20 @@ def build_plan(tl: dict) -> dict:
         frames.append(cam)
     beats = []
     for b in tl["beats"]:
+        # companions stand in the first spots, so props take the ones after them; with nobody
+        # in the shot the first prop takes the middle
+        slots = (
+            PROP_SLOTS[len(b["actors"]) - 1 :] if b["actors"] else [(0.0, 0.0, 0.0), *PROP_SLOTS]
+        )
         beats.append(
             {
                 "from": b["from"],
                 "duration": b["duration"],
-                "setting": b["setting"],
+                "setting": SET_FALLBACK.get(b["setting"], b["setting"]),
                 "action": b["action"],
-                # companions stand in the first spots, so props take the ones after them
                 "props": [
-                    {"kind": kind, "at": to_blender(PROP_SLOTS[i])}
-                    for i, kind in enumerate(b["props"], start=len(b["actors"]) - 1)
-                    if i < len(PROP_SLOTS)
+                    {"kind": kind, "at": to_blender(at)}
+                    for kind, at in zip(b["props"], slots)  # noqa: B905 - extra props are dropped
                 ],
             }
         )
@@ -259,7 +266,7 @@ def build_plan(tl: dict) -> dict:
         "frames": total,
         "palette": tl["palette"],
         "cast": tl["cast"],
-        "settings": sorted({b["setting"] for b in tl["beats"]}),
+        "settings": sorted({SET_FALLBACK.get(b["setting"], b["setting"]) for b in tl["beats"]}),
         "beats": beats,
         "camera": frames,
     }

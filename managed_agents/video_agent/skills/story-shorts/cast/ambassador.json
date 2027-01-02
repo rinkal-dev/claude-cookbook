@@ -1,0 +1,8 @@
+{
+  "name": "ambassador",
+  "description": "The American ambassador in Moscow, 1945. Proud, formal, a little vain about his office.",
+  "build": {"form": "standard", "size": "standard", "outfit": "threePiece",
+            "outfitPal": {"a": "#2f3644", "b": "#f3efe6", "c": "#7a1f2b"},
+            "hair": "sidePart", "stache": "pencil"},
+  "shirt": "#2f3644", "hair": "#3b2a1e", "body": "standard", "height": 1.75
+}

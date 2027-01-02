@@ -75,8 +75,9 @@ That one key is read by `./make-short` and by the RicksClips kit (`tools/fish_tt
 ELEVENLABS_VOICE_ID=<voice id> ./make-short "..."           # pick a voice from your ElevenLabs library
 ```
 
-The default voice (`JBFqnCBsd6RMkjVDRZzb`) and model (`eleven_multilingual_v2`) match the RicksClips
-kit. ElevenLabs bills per character of narration.
+The default voice is `JBFqnCBsd6RMkjVDRZzb` and the model is `eleven_v3`, which follows a beat's
+`delivery` direction and returns per-letter timing for lip-sync; set `ELEVENLABS_MODEL` to use
+another. If ElevenLabs rejects the timing request, the plain request is used (no lip-sync timing). ElevenLabs bills per character of narration.
 
 ## Real 3D with Blender (`--engine blender`)
 
@@ -150,6 +151,39 @@ cp skills/story-shorts/examples/tryout.json my-story.json
 | beat `props` | up to 4, fewer with `with`: `ball`, `box`, `tree`, `house`, `car`, `phone`, `money`, `trophy`, `rocket` |
 | beat `sfx` | `whoosh`, `hit`, `pop`, `ding`, `riser`, `boom`, `none` |
 | beat `emphasis` | words of the line to highlight in the captions |
+
+## Documentary stories from a voiceover text (`--story`)
+
+A longer narrated story, written as a voiceover text like [`story.txt`](story.txt): a title,
+sections such as `[0–5 sec | Mysterious opening]`, each spoken line in quotes, and pauses such as
+`[Pause: 0.8 sec | Lower your voice]`.
+
+```bash
+./make-short --story story.txt --stills output/stills   # Claude directs; cast sheet + stills to check
+./make-short --script output/the-spy-device-that-had-no-battery.json --preview 6   # same choices, 6 lines
+./make-short --script output/the-spy-device-that-had-no-battery.json               # the whole story
+```
+
+Claude reads the story and directs it: it picks the characters (reusing ones from the cast library
+first, then the closest of the kit's 140 characters by role, or building one from kit parts), and
+for every line the set, camera, action, props, mood and faces. The spoken lines, pauses and delivery
+notes are kept exactly as written. New characters are saved to `skills/story-shorts/cast/`, so the
+next story can reuse them, and the script is saved as `output/<title>.json`: edit it and re-render
+with `--script` to change anything. Each run costs one Claude call (Opus 5.5, about $0.10-0.25 for
+a story like `story.txt`) and needs Anthropic credentials (`ant auth login` or `ANTHROPIC_API_KEY`).
+Because each run asks Claude again, the choices differ from run to run: render the saved JSON
+with `--script` to keep them.
+
+Real people are kept generic: the kit's "Famous figures" sheet (Einstein, Lincoln, ...) is never
+offered, and `--check` rejects it, so a story about a real person shows a character by role
+(a scientist, a president). `--no-direct` skips Claude and puts every line on a plain set.
+
+A hand-directed example with the same story is
+[`skills/story-shorts/examples/the-thing.json`](skills/story-shorts/examples/the-thing.json).
+
+The RicksClips characters are drawn by the kit in `ricksclips/` (set `RICKSCLIPS_TEMPLATES` if it
+lives elsewhere). `--no-captions` leaves out subtitles. The Blender engine renders documentary
+scripts too, but with its own procedural character and `office`/`lab` shown as its room set.
 
 ## Windows (PowerShell)
 

@@ -204,8 +204,8 @@ class SpeakerVoiceTest(unittest.TestCase):
             self.assertRaises(SystemExit),
         ):
             make_short.narrate_elevenlabs("Hi.", "k", Path("/nonexistent/x.wav"))
-        self.assertIn("/text-to-speech/voice-fred?", seen[0])
-        self.assertIn(f"/text-to-speech/{make_short.ELEVENLABS_VOICE}?", seen[1])
+        self.assertIn("/text-to-speech/voice-fred/with-timestamps?", seen[0])
+        self.assertIn(f"/text-to-speech/{make_short.ELEVENLABS_VOICE}/with-timestamps?", seen[1])
 
 
 class StorySchemaTest(unittest.TestCase):

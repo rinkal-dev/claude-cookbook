@@ -1,0 +1,279 @@
+{
+ "title": "The Spy Device That Had No Battery",
+ "mode": "documentary",
+ "style": "3d",
+ "format": "vertical",
+ "palette": {
+  "accent": "#e0b25a",
+  "bg": "#101218"
+ },
+ "cast": [
+  "ambassador",
+  "schoolkid",
+  "scout",
+  "technician"
+ ],
+ "beats": [
+  {
+   "line": "Imagine a microphone... that can listen to every conversation in a room.",
+   "pause_after": 0.8,
+   "delivery": "Quiet, mysterious, slow",
+   "setting": "office",
+   "camera": "push",
+   "props": [
+    "seal"
+   ]
+  },
+  {
+   "line": "Without a battery.",
+   "pause_after": 0.6,
+   "delivery": "Quiet, mysterious, slow",
+   "setting": "office",
+   "camera": "insert",
+   "props": [
+    "seal"
+   ]
+  },
+  {
+   "line": "Without wires.",
+   "pause_after": 0.8,
+   "delivery": "Quiet, mysterious, slow",
+   "setting": "office",
+   "camera": "insert",
+   "props": [
+    "seal"
+   ]
+  },
+  {
+   "line": "And without anyone knowing it's there.",
+   "delivery": "Quiet, mysterious, slow. Lower your voice",
+   "setting": "office",
+   "camera": "wide",
+   "who": "ambassador",
+   "action": "idle",
+   "props": [
+    "seal"
+   ]
+  },
+  {
+   "line": "Sounds impossible, right?",
+   "pause_after": 0.5,
+   "delivery": "Curious, conversational",
+   "setting": "lab",
+   "camera": "close",
+   "who": "technician",
+   "action": "think",
+   "faces": {
+    "technician": "k:smirk"
+   }
+  },
+  {
+   "line": "But someone actually invented it.",
+   "delivery": "Curious, conversational",
+   "setting": "void",
+   "camera": "insert",
+   "props": [
+    "bug"
+   ]
+  },
+  {
+   "line": "The story begins with a beautiful wooden carving of the American Great Seal.",
+   "delivery": "Storytelling, gradually building suspense",
+   "setting": "office",
+   "camera": "reveal",
+   "props": [
+    "seal"
+   ],
+   "mood": "curious"
+  },
+  {
+   "line": "It was gifted to the American ambassador in Moscow by Soviet schoolchildren.",
+   "delivery": "Storytelling, gradually building suspense",
+   "setting": "office",
+   "camera": "wide",
+   "who": "schoolkid",
+   "with": [
+    "scout",
+    "ambassador"
+   ],
+   "action": "point",
+   "faces": {
+    "ambassador": "k:happy",
+    "scout": "k:happy"
+   },
+   "props": [
+    "seal"
+   ],
+   "mood": "curious"
+  },
+  {
+   "line": "He proudly displayed it inside his office.",
+   "pause_after": 0.8,
+   "delivery": "Storytelling, gradually building suspense",
+   "setting": "office",
+   "camera": "low",
+   "who": "ambassador",
+   "action": "point",
+   "faces": {
+    "ambassador": "proud"
+   },
+   "props": [
+    "seal"
+   ],
+   "mood": "curious"
+  },
+  {
+   "line": "But hidden inside that wooden eagle... was a secret.",
+   "pause_after": 0.5,
+   "delivery": "Storytelling, gradually building suspense. Serious, quieter",
+   "setting": "office",
+   "camera": "push",
+   "props": [
+    "seal"
+   ]
+  },
+  {
+   "line": "A listening device.",
+   "delivery": "Storytelling, gradually building suspense. Emphasise",
+   "setting": "void",
+   "camera": "insert",
+   "props": [
+    "bug"
+   ],
+   "sfx": "boom"
+  },
+  {
+   "line": "And here's what made it extraordinary.",
+   "delivery": "Fascinated, explanatory",
+   "setting": "lab",
+   "camera": "reveal",
+   "props": [
+    "bug"
+   ]
+  },
+  {
+   "line": "Unlike normal microphones, this device didn't need its own electricity.",
+   "delivery": "Fascinated, explanatory",
+   "setting": "lab",
+   "camera": "insert",
+   "props": [
+    "bug"
+   ]
+  },
+  {
+   "line": "It used radio waves sent from an external transmitter.",
+   "delivery": "Fascinated, explanatory",
+   "setting": "lab",
+   "camera": "wide",
+   "props": [
+    "transmitter",
+    "seal",
+    "waves"
+   ]
+  },
+  {
+   "line": "When someone spoke, their voice caused a tiny membrane to vibrate... changing the radio signal reflected back from the device.",
+   "delivery": "Fascinated, explanatory",
+   "setting": "office",
+   "camera": "side",
+   "who": "ambassador",
+   "action": "point",
+   "props": [
+    "seal",
+    "waves"
+   ]
+  },
+  {
+   "line": "For years... nobody knew it was there.",
+   "delivery": "Suspenseful, slower",
+   "setting": "office",
+   "camera": "high",
+   "who": "ambassador",
+   "action": "idle",
+   "props": [
+    "seal"
+   ]
+  },
+  {
+   "line": "Until an American security technician detected suspicious radio transmissions and investigated the carving.",
+   "pause_after": 0.7,
+   "delivery": "Suspenseful, slower",
+   "setting": "office",
+   "camera": "push",
+   "who": "technician",
+   "action": "point",
+   "faces": {
+    "technician": "sus"
+   },
+   "props": [
+    "seal",
+    "waves"
+   ]
+  },
+  {
+   "line": "The device became known as...",
+   "pause_after": 0.8,
+   "delivery": "Suspenseful, slower",
+   "setting": "office",
+   "camera": "close",
+   "who": "technician",
+   "action": "idle",
+   "faces": {
+    "technician": "k:surprised"
+   }
+  },
+  {
+   "line": "The Thing.",
+   "delivery": "Suspenseful, slower. Dramatic emphasis",
+   "setting": "office",
+   "camera": "close",
+   "who": "technician",
+   "with": [
+    "ambassador"
+   ],
+   "action": "shock",
+   "faces": {
+    "technician": "jawdrop",
+    "ambassador": "terrified"
+   },
+   "sfx": "boom"
+  },
+  {
+   "line": "And this wasn't science fiction.",
+   "delivery": "Strong documentary ending",
+   "setting": "office",
+   "camera": "reveal",
+   "props": [
+    "seal"
+   ],
+   "mood": "wonder"
+  },
+  {
+   "line": "The gift was presented in 1945... and the device was discovered in 1952.",
+   "pause_after": 0.7,
+   "delivery": "Strong documentary ending",
+   "setting": "office",
+   "camera": "wide",
+   "who": "ambassador",
+   "with": [
+    "technician"
+   ],
+   "action": "idle",
+   "faces": {
+    "ambassador": "k:sad"
+   },
+   "mood": "wonder"
+  },
+  {
+   "line": "A wooden gift... that secretly listened to an entire office for years.",
+   "delivery": "Strong documentary ending",
+   "setting": "office",
+   "camera": "reveal",
+   "props": [
+    "seal",
+    "waves"
+   ],
+   "mood": "wonder"
+  }
+ ]
+}
