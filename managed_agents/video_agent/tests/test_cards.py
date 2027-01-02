@@ -52,6 +52,27 @@ class CardsTest(unittest.TestCase):
             index = json.loads((Path(tmp) / "cards/index.json").read_text())
             self.assertGreater(index["cast"]["amb"]["px"], 300)
 
+    def test_bare_textures_have_no_arms_or_legs_plus_base_and_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            job = Path(tmp) / "job.json"
+            job.write_text(json.dumps({"cast": CAST, "cards": {"a1": state("amb")}}))
+            full = run_cards({"cast": CAST, "cards": {"a1": state("amb")}}, Path(tmp))
+            self.assertEqual(full.returncode, 0, full.stderr)
+            r = subprocess.run(  # noqa: S603 - test
+                [NODE or "node", str(CARDS), "--bare", str(job), str(Path(tmp) / "bare")],
+                capture_output=True, text=True,
+            )  # fmt: skip
+            self.assertEqual(r.returncode, 0, r.stderr)
+            index = json.loads((Path(tmp) / "bare/index.json").read_text())
+            self.assertEqual(set(index["base"]), {"amb", "tech"})
+            self.assertEqual(set(index["back"]), {"amb", "tech"})
+            bare = (Path(tmp) / "bare/a1.svg").read_text()
+            self.assertLess(len(bare), len((Path(tmp) / "cards/a1.svg").read_text()))
+            self.assertNotEqual(
+                (Path(tmp) / "bare" / index["base"]["amb"]).read_text(),
+                (Path(tmp) / "bare" / index["back"]["amb"]).read_text(),
+            )
+
     def test_hat_without_hair_draws(self):
         cast = {"spy": {"build": {"outfit": "suit", "hat": "fedora", "stache": "bushy"}}}
         with tempfile.TemporaryDirectory() as tmp:
@@ -160,3 +181,54 @@ class PythonSideTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RasterizeTest(unittest.TestCase):
+    def test_browser_from_env_first_then_clear_error(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "make_short_r", ROOT / "skills/story-shorts/scripts/make_short.py"
+        )
+        assert spec and spec.loader
+        ms = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ms)
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "chrome"
+            fake.write_text("")
+            with mock.patch.dict("os.environ", {"CHROME": str(fake)}):
+                self.assertEqual(ms.chrome_binary(), str(fake))
+            with (
+                mock.patch.dict("os.environ", {"CHROME": ""}),
+                mock.patch.object(ms, "CHROME_CANDIDATES", [Path(tmp) / "none"]),
+                mock.patch.object(ms.shutil, "which", return_value=None),
+            ):
+                with self.assertRaises(SystemExit) as err:
+                    ms.chrome_binary()
+                self.assertIn("setup.sh", str(err.exception))
+
+    @unittest.skipUnless(NODE and KIT.is_dir(), "needs node and the RicksClips kit")
+    def test_png_per_svg_with_transparency(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "make_short_r2", ROOT / "skills/story-shorts/scripts/make_short.py"
+        )
+        assert spec and spec.loader
+        ms = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ms)
+        try:
+            ms.chrome_binary()
+        except SystemExit:
+            self.skipTest("no headless Chrome")
+        with tempfile.TemporaryDirectory() as tmp:
+            svg = Path(tmp) / "a.svg"
+            svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30">'
+                '<rect x="10" y="10" width="10" height="10" fill="#ff0000"/></svg>'
+            )
+            (png,) = ms.rasterize([svg], 40, 30)
+            data = png.read_bytes()
+            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(int.from_bytes(data[16:20], "big"), 40)
+            self.assertEqual(data[25], 6)  # colour type 6 = RGBA

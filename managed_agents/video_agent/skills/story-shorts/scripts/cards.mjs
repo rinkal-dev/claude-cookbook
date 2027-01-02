@@ -3,6 +3,10 @@
 //
 //   node cards.mjs <job.json> <out_dir>   job = { cast: { who: look }, cards: { key: state } }
 //                                         writes <out_dir>/<key>.svg and <out_dir>/index.json
+//   node cards.mjs --bare <job.json> <out_dir>
+//                                         textures for the 3D (Blender) characters: each card's front drawing
+//                                         without arms and legs, plus per character its calm front
+//                                         (base-<who>.svg) and back (back-<who>.svg); index.json lists them
 //   node cards.mjs --list                 prints { cast, faces, forms, sizes, hair, hats, outfits, staches, beards, accessories,
 //                                           catalog: [{puppet, label, theme}], real: [names] } as JSON
 //
@@ -50,7 +54,12 @@ for (let i = 1; i <= 15; i++) {
 const origWarn = console.warn;
 const warnings = [];
 console.warn = (...a) => { warnings.push(a.join(' ')); };   // the kit warns on unknown faces and poses
-pup.initPuppets({ char2d, memes, memes2, memes3, bodies, cast, castkit, castIndex, grips });
+const BARE = process.argv[2] === '--bare';
+if (BARE) process.argv.splice(2, 1);
+// 3D characters get real arms and legs in Blender: the kit draws only head, hair, hat and body
+// (no hand-held props either: they would float without the drawn arms)
+const drawer = BARE ? { ...char2d, drawCharacter: S => char2d.drawCharacter({ ...S, arms: null, props: null, noLegs: true }) } : char2d;
+pup.initPuppets({ char2d: drawer, memes, memes2, memes3, bodies, cast, castkit, castIndex, grips });
 
 const FACES = [...Object.keys(char2d.FACES).map(k => 'k:' + k), ...Object.keys(memes.MEMES),
   ...Object.keys(memes2.FEMALE), ...Object.keys(memes2.ELDER), ...Object.keys(memes2.BABY),
@@ -95,7 +104,7 @@ function entryFor(who, look) {
 }
 
 const [jobPath, outDir] = process.argv.slice(2);
-if (!jobPath || !outDir) fail('usage: node cards.mjs <job.json> <out_dir> | --list');
+if (!jobPath || !outDir) fail('usage: node cards.mjs [--bare] <job.json> <out_dir> | --list');
 const job = JSON.parse(fs.readFileSync(jobPath, 'utf8'));
 fs.mkdirSync(outDir, { recursive: true });
 const entries = {}, index = { card: { ...pup.CARD, scale: SCALE }, cast: {}, cards: {} };
@@ -120,6 +129,19 @@ for (const [key, st] of Object.entries(job.cards || {})) {
     (_, a, w, h) => `<svg${a} width="${w * SCALE}" height="${h * SCALE}"`);
   fs.writeFileSync(path.join(outDir, key + '.svg'), big);
   index.cards[key] = key + '.svg';
+}
+if (BARE) {
+  index.base = {}; index.back = {};
+  for (const who of Object.keys(entries)) {
+    for (const [kind, st] of [['base', { view: 'front', face: 'standard' }], ['back', { view: 'back', face: 'standard' }]]) {
+      let svg;
+      try { svg = pup.svgFor(entries[who], { dir: 1, pose: 'stand', ...st }); } catch (err) { fail(`${who}: the kit could not draw this character (${err.message})`); }
+      const file = `${kind}-${who}.svg`;
+      fs.writeFileSync(path.join(outDir, file), svg.replace(/^<svg([^>]*?) width="(\d+)" height="(\d+)"/,
+        (_, a, w, h) => `<svg${a} width="${w * SCALE}" height="${h * SCALE}"`));
+      index[kind][who] = file;
+    }
+  }
 }
 fs.writeFileSync(path.join(outDir, 'index.json'), JSON.stringify(index));
 console.warn = origWarn;

@@ -47,8 +47,11 @@ Every line gets one beat, in order (exactly one beat per numbered line):
 - "with": up to 2 more characters in the shot; "with" plus "props" share 4 places.
 - "faces": an expression for a character in the shot when the line calls for one (surprise, a twist,
   suspicion); otherwise leave it empty and the action sets the face.
-- "camera": "auto" unless a specific shot helps. Keep a scene in the same setting while the story
-  stays there; cut to a new setting when it moves on.
+- "camera": "auto" unless a specific framing helps. The edit is made of long, moving shots: a shot
+  runs on across lines while the setting, the people on screen (and, with nobody, the first prop)
+  stay the same, and a camera only sets the framing of a new shot. So to cut, change what the viewer
+  sees (another setting, another character, another object); keep it the same to let a moment
+  breathe. Keep a scene in the same setting while the story stays there.
 - "mood" follows the section of the story; "sfx" is "none" except for a real hit (a reveal, a twist).
 - Show the thing the narration talks about (the object as a prop, the person as a character);
   avoid the same shot twice in a row.

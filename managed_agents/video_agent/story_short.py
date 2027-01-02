@@ -246,9 +246,10 @@ def main() -> None:
     ap.add_argument("--out-dir", type=Path, default=ROOT / "output")
     ap.add_argument(
         "--engine",
-        choices=("three", "blender"),
-        default="three",
-        help="three = fast render; blender = real 3D lighting and an animated character (slower)",
+        choices=("auto", "three", "blender"),
+        default="auto",
+        help="blender = real 3D (lighting, solid RicksClips characters; slower); three = fast "
+        "preview with flat cards; auto = blender for documentary stories when installed",
     )
     ap.add_argument(
         "--samples", type=int, default=16, help="Blender render samples (more = smoother, slower)"

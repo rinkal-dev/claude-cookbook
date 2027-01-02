@@ -139,6 +139,55 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class EngineTest(unittest.TestCase):
+    def test_auto_picks_blender_for_documentary_when_installed(self):
+        doc = {"mode": "documentary"}
+        with mock.patch.dict("os.environ", {"BLENDER": "/x/blender"}):
+            self.assertEqual(make_short.pick_engine("auto", doc), "blender")
+            self.assertEqual(make_short.pick_engine("auto", {}), "three")  # short mode
+            self.assertEqual(make_short.pick_engine("auto", {**doc, "style": "stick"}), "three")
+            self.assertEqual(make_short.pick_engine("three", doc), "three")
+        with (
+            mock.patch.dict("os.environ", {"BLENDER": ""}),
+            mock.patch.object(make_short.shutil, "which", return_value=None),
+            mock.patch.object(make_short, "BLENDER_APP", Path("/nope")),
+        ):
+            self.assertEqual(make_short.pick_engine("auto", doc), "three")
+
+
+class ActingTest(unittest.TestCase):
+    """Characters act: the speaker gestures, listeners look at the speaker."""
+
+    def plan(self):
+        script = {
+            "title": "T",
+            "mode": "documentary",
+            "cast": ["amb", "kid"],
+            "beats": [
+                {"line": "one two three four five six", "who": "amb", "with": ["kid"],
+                 "speaker": "amb", "setting": "office", "action": "idle"},
+            ],
+        }  # fmt: skip
+        lib = {
+            "amb": {"name": "amb", "shirt": "#123456"},
+            "kid": {"name": "kid", "shirt": "#654321"},
+        }
+        tl = make_short.build_timeline(script, [3.0], ["a.wav"], {}, lib)
+        return blender_plan.build_plan(tl)
+
+    def test_speaker_gestures_while_talking(self):
+        frames = self.plan()["camera"]
+        arms = {round(fr["actors"]["amb"]["pose"]["armR"][0], 3) for fr in frames[10:60]}
+        self.assertGreater(len(arms), 5)
+        self.assertLess(frames[10]["actors"]["amb"]["pose"]["armR"][0], -0.2)
+
+    def test_listener_turns_to_the_speaker(self):
+        fr = self.plan()["camera"][30]
+        kid = fr["actors"]["kid"]
+        # kid stands at +x, the speaker at 0: looking at them means turning toward -x
+        self.assertLess(kid["yaw"] + kid["pose"]["headYaw"], -0.8)
+
+
 class DocumentaryInBlenderTest(unittest.TestCase):
     """The Blender engine keeps working on documentary scripts (new sets, cameras and props)."""
 
@@ -157,12 +206,40 @@ class DocumentaryInBlenderTest(unittest.TestCase):
         n = len(script["beats"])
         self.tl = ms.build_timeline(script, [1.5] * n, ["a.wav"] * n, {}, lib)
 
-    def test_plan_builds_with_known_sets_and_cameras(self):
+    def test_plan_builds_with_documentary_sets_and_props(self):
         plan = blender_plan.build_plan(self.tl)
-        self.assertTrue(
-            set(plan["settings"]) <= {"city", "nature", "room", "space", "stage", "void"}
-        )
+        self.assertEqual(set(plan["settings"]), {"office", "lab", "void"})
         self.assertEqual(len(plan["camera"]), self.tl["durationInFrames"])
+        kinds = {p["kind"] for b in plan["beats"] for p in b["props"]}
+        self.assertEqual(kinds, {"seal", "bug", "transmitter", "waves"})
+        self.assertEqual(plan["mode"], "documentary")
+
+    def test_camera_moves_smoothly_through_a_shot(self):
+        plan = blender_plan.build_plan(self.tl)
+        cam, cuts = plan["camera"], self.tl["cuts"]
+        inside = [c["from"] for c in cuts if c["from"] != c["shot_start"]]
+        self.assertTrue(inside)
+        for f in inside:  # a beat boundary inside a shot: no jump
+            step = max(abs(a - b) for a, b in zip(cam[f]["loc"], cam[f - 1]["loc"]))  # noqa: B905
+            self.assertLess(step, 0.05)
+        first = cuts[0]
+        end = next(c["from"] for c in cuts if c["shot_start"] != first["shot_start"])
+        moved = max(abs(a - b) for a, b in zip(cam[0]["loc"], cam[end - 1]["loc"]))  # noqa: B905
+        self.assertGreater(moved, 0.5)  # and it really moves over the shot
+        self.assertAlmostEqual(cam[0]["fov"], cam[1]["fov"], places=3)  # no punch-in
+
+    def test_waves_spread_from_the_seal(self):
+        placed = blender_plan.place_props(["transmitter", "seal", "waves"], [(0, 0, 0), (1, 0, 0)])
+        at = {p["kind"]: p["at"] for p in placed}
+        self.assertEqual(at["waves"], at["seal"])
+        self.assertEqual(len(placed), 3)
+
+    def test_kit_actors_carry_their_card_per_frame(self):
+        plan = blender_plan.build_plan(self.tl)
+        beat = next(b for b in self.tl["beats"] if b["actors"])
+        actor = beat["actors"][0]
+        f0, f1, key = actor["states"][0]
+        self.assertEqual(plan["camera"][beat["from"] + f0]["actors"][actor["name"]]["card"], key)
 
     def test_props_of_an_empty_shot_start_in_the_middle(self):
         plan = blender_plan.build_plan(self.tl)

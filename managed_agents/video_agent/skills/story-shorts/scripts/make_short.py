@@ -286,6 +286,7 @@ BLINK_EVERY, BLINK_FRAMES = 97, 3  # frames between blinks, frames with the eyes
 TALK_CYCLE = ("AI", "E", "O", "MBP", "E", "AI", "rest")  # lip-sync without timings (Piper)
 DOC_GAP = 0.3  # documentary: seconds of silence after a line with no written pause
 DOC_CUT_ORDER = ("wide", "push", "close", "side", "low", "high")
+DOC_MAX_SHOT = 12  # seconds: a documentary shot longer than this cuts to another angle
 MOOD_WORDS = (
     ("suspense", ("suspense", "serious", "tense", "slower", "dramatic")),
     ("wonder", ("wonder", "amaz", "fascinat", "awe")),
@@ -432,19 +433,22 @@ def build_timeline(
                 "chunks": chunks,
             }
         )
-        if documentary:  # one calm shot per beat; the same framing continues across beats
-            camera = b.get("camera")
+        if documentary:  # long moving shots: a new one only when the scene changes
+            prev = cuts[-1] if cuts else None
+            same = (
+                prev is not None
+                and beats[-2]["setting"] == b.get("setting", "city")
+                and [a["name"] for a in beats[-2]["actors"]] == [a["name"] for a in actors]
+                and (actors or beats[-2]["props"][:1] == b.get("props", [])[:1])  # same subject
+                and cursor + n - prev["shot_start"] <= DOC_MAX_SHOT * FPS
+            )
+            camera = prev["camera"] if same and prev else b.get("camera")
             while camera is None:
                 pick = DOC_CUT_ORDER[k % len(DOC_CUT_ORDER)]
                 k += 1
                 camera = None if pick == last_camera else pick
-            prev = cuts[-1] if cuts else None
-            same = (
-                prev is not None
-                and prev["camera"] == camera
-                and beats[-2]["setting"] == b.get("setting", "city")
-                and [a["name"] for a in beats[-2]["actors"]] == [a["name"] for a in actors]
-            )
+            if not same and camera == last_camera and b.get("camera") is None:
+                camera = DOC_CUT_ORDER[(DOC_CUT_ORDER.index(camera) + 1) % len(DOC_CUT_ORDER)]
             effect = b.get("sfx")
             cuts.append(
                 {
@@ -890,6 +894,92 @@ def render_cards(timeline: dict, run_dir: Path, public: Path) -> None:
     timeline["card_size"] = index["card"]
 
 
+CHROME_CANDIDATES = [
+    *sorted(
+        REMOTION_DIR.glob("node_modules/.remotion/chrome-headless-shell/*/*/chrome-headless-shell")
+    ),
+    Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+]
+
+
+def chrome_binary() -> str:
+    """A headless Chrome to turn SVG drawings into PNG textures: $CHROME, Remotion's own browser
+    (installed by setup.sh), Google Chrome, or chromium on the PATH."""
+    env = os.environ.get("CHROME")
+    if env and Path(env).exists():
+        return env
+    for path in CHROME_CANDIDATES:
+        if path.exists():
+            return str(path)
+    for name in ("chromium", "chromium-browser", "google-chrome"):
+        found = shutil.which(name)
+        if found:
+            return found
+    sys.exit(
+        "No headless Chrome for the 3D character textures: run scripts/setup.sh or set CHROME="
+    )
+
+
+def rasterize(svgs: list[Path], width: int, height: int) -> list[Path]:
+    """<name>.svg -> <name>.png next to it (transparent background), a few at a time."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    chrome = chrome_binary()
+
+    def one(svg: Path) -> Path:
+        png = svg.with_suffix(".png")
+        r = subprocess.run(  # noqa: S603 - fixed argv
+            [chrome, "--headless", "--disable-gpu", "--hide-scrollbars", "--no-sandbox",
+             "--default-background-color=00000000", f"--window-size={width},{height}",
+             f"--screenshot={png}", svg.resolve().as_uri()],
+            capture_output=True, text=True, timeout=120,
+        )  # fmt: skip
+        if not png.exists():
+            sys.exit(f"could not draw {svg.name} as a texture: {r.stderr.strip()[-400:]}")
+        return png
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return list(pool.map(one, svgs))
+
+
+def render_kit_textures(timeline: dict, run_dir: Path) -> dict:
+    """Textures for the 3D kit characters in Blender: every card state's front drawing without
+    arms and legs, plus each character's calm front (its shape) and its back, as PNGs.
+    Returns {who: {"base", "back", "cards": {key: png}, "px", "ground"}} ({} with no kit cast)."""
+    if not timeline.get("cards"):
+        return {}
+    job = run_dir / "kit3d-job.json"
+    job.write_text(json.dumps({"cast": timeline["cast"], "cards": timeline["cards"]}))
+    out = run_dir / "kit3d"
+    node = shutil.which("node") or "node"
+    r = subprocess.run(  # noqa: S603
+        [node, str(CARDS_JS), "--bare", str(job), str(out)], capture_output=True, text=True
+    )
+    if r.returncode:
+        sys.exit(r.stderr.strip() or "drawing the 3D character textures failed")
+    index = json.loads((out / "index.json").read_text())
+    card = index["card"]
+    w, h = card["W"] * card["scale"], card["H"] * card["scale"]
+    files = [*index["cards"].values(), *index["base"].values(), *index["back"].values()]
+    print(f"drawing {len(files)} character textures ...", flush=True)
+    rasterize([out / f for f in files], w, h)
+    png = lambda f: str((out / f).with_suffix(".png"))  # noqa: E731
+    kit = {}
+    for who, size in index["cast"].items():
+        kit[who] = {
+            "base": png(index["base"][who]),
+            "back": png(index["back"][who]),
+            "cards": {
+                k: png(f) for k, f in index["cards"].items() if timeline["cards"][k]["who"] == who
+            },
+            "px": size["px"],
+            "ground": size["ground"],
+            "card_w": card["W"],
+            "card_h": card["H"],
+        }
+    return kit
+
+
 def render_stills(timeline: dict, rows: list[dict], props: Path, out_dir: Path) -> None:
     """cast-sheet.png (every drawn character in its key faces) and one frame from the middle of
     each beat that has characters (beat-NN.png), for approval before a full render."""
@@ -937,7 +1027,9 @@ def blender_binary() -> str:
 def render_blender_background(timeline: dict, run_dir: Path, samples: int) -> Path:
     """Render the 3D scenes with Blender into run_dir/scene.mp4 (silent, no captions)."""
     plan = run_dir / "plan.json"
-    plan.write_text(json.dumps(blender_plan.build_plan(timeline)))
+    data = blender_plan.build_plan(timeline)
+    data["kit"] = render_kit_textures(timeline, run_dir)  # RicksClips characters as 3D figures
+    plan.write_text(json.dumps(data))
     frames = run_dir / "frames"
     frames.mkdir()
     cmd = [
@@ -989,6 +1081,15 @@ def render_blender_background(timeline: dict, run_dir: Path, samples: int) -> Pa
     return video
 
 
+def pick_engine(choice: str, script: dict) -> str:
+    """auto: Blender for documentary scripts in the 3d style when Blender is installed."""
+    if choice != "auto":
+        return choice
+    wants_3d = script.get("mode") == "documentary" and script.get("style", "3d") == "3d"
+    has_blender = bool(os.environ.get("BLENDER") or shutil.which("blender") or BLENDER_APP.exists())
+    return "blender" if wants_3d and has_blender else "three"
+
+
 def slugify(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60] or "short"
 
@@ -1010,9 +1111,11 @@ def main() -> None:
     )
     ap.add_argument(
         "--engine",
-        choices=("three", "blender"),
-        default="three",
-        help="three = fast three.js render; blender = real lighting and an animated character",
+        choices=("auto", "three", "blender"),
+        default="auto",
+        help="blender = real 3D: lighting, solid characters (RicksClips characters too), slow; "
+        "three = fast three.js preview with flat character cards; auto = blender for "
+        "documentary scripts when Blender is installed, else three",
     )
     ap.add_argument(
         "--samples", type=int, default=16, help="Blender render samples (more = smoother, slower)"
@@ -1034,6 +1137,7 @@ def main() -> None:
     errors = errors or kit_problems(script, cast_lib)
     if errors:
         sys.exit("Fix the story script:\n- " + "\n- ".join(errors))
+    args.engine = pick_engine(args.engine, script)
     if args.engine == "blender" and script.get("style", "3d") != "3d":
         sys.exit('--engine blender draws the 3d style only (set "style": "3d")')
     if args.check:
@@ -1088,6 +1192,7 @@ def main() -> None:
             props.write_text(json.dumps(timeline))
             render_stills(timeline, rows, props, args.stills.resolve())
             return
+        print(f"engine: {args.engine}", flush=True)
         if args.engine == "blender":
             secs = timeline["durationInFrames"] / FPS
             print(f"rendering the 3D scenes in Blender ({secs:.1f}s of video) ...", flush=True)

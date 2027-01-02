@@ -20,9 +20,15 @@ import { Figure, speedFor } from "./Figure";
 import { Props } from "./Props";
 import { World } from "./World";
 
-// With a pre-rendered background (Blender), each cut only adds its flash.
-const Flash: React.FC = () => {
+// With a pre-rendered background (Blender), each cut only adds its transition, like Shot does:
+// short = a white flash on every cut; documentary = a soft dip from black on a new shot only
+// (a shot that runs on over several lines gets nothing, so it never looks like a new slide).
+const Flash: React.FC<{ doc: boolean; cut: Cut }> = ({ doc, cut }) => {
   const frame = useCurrentFrame();
+  if (doc) {
+    const dip = cut.shot_start === cut.from && cut.from > 0 ? Math.max(0, 1 - frame / 7) * 0.85 : 0;
+    return <AbsoluteFill style={{ backgroundColor: "#000", opacity: dip }} />;
+  }
   return <AbsoluteFill style={{ backgroundColor: "#fff", opacity: Math.max(0, 1 - frame / 4) * 0.35 }} />;
 };
 
@@ -132,7 +138,7 @@ export const Story: React.FC<Timeline> = (tl) => {
       {tl.background && <OffthreadVideo src={staticFile(tl.background)} muted />}
       {tl.cuts.map((cut, i) => (
         <Sequence key={`cut-${i}`} from={cut.from} durationInFrames={cut.duration}>
-          {tl.background ? <Flash /> : <Shot tl={tl} cut={cut} />}
+          {tl.background ? <Flash doc={doc} cut={cut} /> : <Shot tl={tl} cut={cut} />}
           {cut.sfx && <Audio src={staticFile(cut.sfx)} volume={0.55} />}
         </Sequence>
       ))}

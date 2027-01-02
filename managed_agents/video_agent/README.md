@@ -182,8 +182,21 @@ A hand-directed example with the same story is
 [`skills/story-shorts/examples/the-thing.json`](skills/story-shorts/examples/the-thing.json).
 
 The RicksClips characters are drawn by the kit in `ricksclips/` (set `RICKSCLIPS_TEMPLATES` if it
-lives elsewhere). `--no-captions` leaves out subtitles. The Blender engine renders documentary
-scripts too, but with its own procedural character and `office`/`lab` shown as its room set.
+lives elsewhere). `--no-captions` leaves out subtitles.
+
+**Documentary stories render in real 3D by default** (`--engine auto` picks Blender when it is
+installed; `--engine three` gives the fast flat-card preview):
+- every RicksClips character becomes a solid 3D figure: its head and body are built from the kit's
+  own front drawing, with the front drawing on the front and the back drawing on the back, so all
+  kit faces, outfits, hats and beards work; faces, blinks and lip-sync change every frame; arms and
+  legs are 3D and act (the speaker gestures, listeners turn to the speaker);
+- built `office` and `lab` sets, 3D `seal`, `transmitter`, `bug` and `waves`, mood lighting;
+- long moving shots instead of one still per line: a shot runs on while the setting and the people
+  on screen stay the same (up to 12 s), the camera moves slowly through the whole shot, and only a
+  new shot gets a dip from black.
+Rendering takes about 0.5-1 s per frame at 1080x1920 on an M1 (a 79 s story: roughly 30-45 min), so
+try `--preview 4` first. Headless Chrome (installed by setup.sh with the renderer) draws the
+character textures.
 
 ## Windows (PowerShell)
 

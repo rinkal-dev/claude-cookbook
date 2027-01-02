@@ -137,6 +137,40 @@ class DocumentaryTimelineTest(unittest.TestCase):
         s["beats"][2]["setting"] = "lab"
         self.assertEqual(tl_for(s)["cuts"][2]["shot_start"], tl_for(s)["cuts"][2]["from"])
 
+    def test_shot_goes_on_while_the_scene_is_the_same(self):
+        s = doc(4, who="amb")
+        s["beats"][1]["camera"] = "close"  # a camera asks for a framing, not a cut
+        tl = tl_for(s)
+        self.assertEqual([c["shot_start"] for c in tl["cuts"]], [0, 0, 0, 0])
+        self.assertEqual(len({c["camera"] for c in tl["cuts"]}), 1)
+
+    def test_new_shot_when_the_setting_or_the_people_change(self):
+        s = doc(4, who="amb")
+        s["beats"][2]["setting"] = "lab"
+        s["beats"][3]["setting"] = "lab"
+        s["beats"][3]["with"] = ["kid"]
+        cuts = tl_for(s)["cuts"]
+        self.assertEqual(cuts[1]["shot_start"], 0)
+        self.assertEqual(cuts[2]["shot_start"], cuts[2]["from"])
+        self.assertEqual(cuts[3]["shot_start"], cuts[3]["from"])
+        self.assertNotEqual(cuts[2]["camera"], cuts[1]["camera"])
+
+    def test_new_shot_when_an_empty_shot_shows_another_prop(self):
+        s = doc(3, props=["seal"])
+        s["beats"][2]["props"] = ["bug"]
+        cuts = tl_for(s)["cuts"]
+        self.assertEqual([c["shot_start"] for c in cuts[:2]], [0, 0])
+        self.assertEqual(cuts[2]["shot_start"], cuts[2]["from"])
+
+    def test_new_shot_after_twelve_seconds_from_another_angle(self):
+        tl = tl_for(doc(8, who="amb"))  # 2.3 s a beat
+        starts = sorted({c["shot_start"] for c in tl["cuts"]})
+        self.assertEqual(len(starts), 2)
+        second = next(c for c in tl["cuts"] if c["shot_start"] == starts[1])
+        self.assertEqual(second["from"], starts[1])
+        self.assertLessEqual(starts[1], 12 * make_short.FPS)
+        self.assertNotEqual(tl["cuts"][0]["camera"], second["camera"])
+
     def test_mood_from_field_or_delivery(self):
         s = doc(3)
         s["beats"][0]["mood"] = "wonder"
